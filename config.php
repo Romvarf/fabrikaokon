@@ -74,9 +74,11 @@ return [
             ['Алюмо-деревянные', '/alyumo-derevyannye-okna/', 'Системы Aluwood'],
             ['Панорамные окна', '/panoramnyye-okna/', 'Остекление в пол'],
             ['Стеклопакеты', '/steklopakety/', 'Одно- и двухкамерные'],
-            ['Цветные окна', '/plastikovye-okna/laminirovannye-okna/', 'Ламинация под дерево и RAL'],
+            ['Раздвижные окна', '/razdvizhnye-okna/', 'Для балконов, веранд и комнат'],
+            ['Нестандартные окна', '/nestandartnye-okna/', 'Арки, круги, трапеции, эркеры'],
+            ['Бренды профиля', '/brendy/', 'Rehau, Smart, Salamander, SkyProf'],
         ]],
-        ['Остекление', '/osteklenie-kottedzhey/', [
+        ['Остекление', '/osteklenie/', [
             ['Квартиры', '/osteklenie/osteklenie-kvartir/', 'Замена окон под ключ'],
             ['Балконы и лоджии', '/osteklenie/osteklenie-balkonov/', 'Тёплое и холодное'],
             ['Коттеджи и дома', '/osteklenie-kottedzhey/', 'Комплексно по проекту'],
@@ -90,9 +92,11 @@ return [
             ['Алюминиевые двери', '/alyuminievye-dveri/', 'Входные и межкомнатные'],
             ['Раздвижные двери', '/razdvizhnye-dveri/', 'Порталы на террасу'],
             ['Двери-гармошка', '/razdvizhnye-dveri/skladnye-dveri-garmoshka/', 'Складные системы'],
+            ['Автоматические двери', '/avtomaticheskie-dveri/', 'С приводом и датчиками'],
             ['Офисные перегородки', '/ofisnye-peregorodki/', 'Алюминий и стекло'],
             ['LOFT-перегородки', '/ofisnye-peregorodki/peregorodki-loft/', 'Для квартир и студий'],
             ['Душевые перегородки', '/ofisnye-peregorodki/dushevye-peregorodki/', 'Закалённое стекло'],
+            ['Стеклянные перегородки', '/ofisnye-peregorodki/steklyannye-peregorodki/', 'Для офиса и дома'],
         ]],
         ['Цены', '/ceny/', []],
         ['Услуги', '/uslugi/', [
@@ -119,9 +123,9 @@ return [
 
     // Колонки подвала: заголовок => [адреса страниц]
     'footer' => [
-        'Окна' => ['/plastikovye-okna/', '/alyuminievye-okna/', '/derevyannye-okna/', '/derevo-alyuminievye-okna/', '/alyumo-derevyannye-okna/', '/panoramnyye-okna/', '/steklopakety/'],
+        'Окна' => ['/plastikovye-okna/', '/alyuminievye-okna/', '/derevyannye-okna/', '/derevo-alyuminievye-okna/', '/alyumo-derevyannye-okna/', '/panoramnyye-okna/', '/nestandartnye-okna/', '/steklopakety/'],
         'Остекление' => ['/osteklenie/osteklenie-kvartir/', '/osteklenie/osteklenie-balkonov/', '/osteklenie-kottedzhey/', '/osteklenie/osteklenie-terras/', '/bezramnoe-osteklenie/', '/fasadnoe-osteklenie/', '/goroda/'],
-        'Двери и перегородки' => ['/alyuminievye-dveri/', '/razdvizhnye-dveri/', '/razdvizhnye-dveri/skladnye-dveri-garmoshka/', '/ofisnye-peregorodki/', '/ofisnye-peregorodki/peregorodki-loft/', '/komplektuyushchie/'],
+        'Двери и перегородки' => ['/alyuminievye-dveri/', '/razdvizhnye-dveri/', '/razdvizhnye-dveri/skladnye-dveri-garmoshka/', '/avtomaticheskie-dveri/', '/ofisnye-peregorodki/', '/ofisnye-peregorodki/peregorodki-loft/', '/komplektuyushchie/'],
         'Клиентам' => ['/ceny/', '/kalkulyator/', '/uslugi/zamer-okon/', '/uslugi/montazh-okon/', '/uslugi/dostavka-okon/', '/uslugi/rassrochka/', '/uslugi/garantiynoe-obsluzhivanie-okon/', '/voprosy-i-otvety/'],
         'Компания' => ['/o-kompanii/', '/proizvodstvo/', '/proekty/', '/otzyvy/', '/blog/', '/vakansii/', '/rekvizity/', '/kontakty/'],
     ],
