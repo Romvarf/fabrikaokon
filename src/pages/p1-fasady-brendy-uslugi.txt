@@ -140,7 +140,6 @@ facts: по проекту = расчёт стоимости | 0 ₸ = выез�
 rel: /fasady/steklyannye-vkhodnye-gruppy/ /alyuminievye-dveri/vkhodnye-alyuminievye-dveri/ /fasadnoe-osteklenie/vitrinnoe-osteklenie/
 
 @ /avtomaticheskie-dveri/avtomaticheskie-dveri-geze/
-hold: 1
 t: Автоматические двери GEZE в Алматы — приводы для раздвижных и распашных дверей | Фабрика окон
 d: Автоматические двери GEZE в Алматы: немецкие приводы для раздвижных и распашных дверей. Какие бывают модели, с чем совместимы, какие документы и сервис нужны.
 n: Автоматические двери GEZE
