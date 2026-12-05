@@ -186,6 +186,7 @@ function icon(string $name, string $class = ''): string
         'chev' => '<path d="m6 9 6 6 6-6"/>',
         'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
         'x' => '<path d="M6 6l12 12M18 6 6 18"/>',
+        'plus' => '<path d="M12 5v14M5 12h14"/>',
         'ruler' => '<path d="M3 16.500 16.500 3 21 7.500 7.500 21z"/><path d="m7 12.500 2 2M10 9.500l2 2M13 6.500l2 2"/>',
         'truck' => '<path d="M3 6h11v10H3zM14 9h4l3 3.500V16h-7z"/><circle cx="7" cy="17.500" r="1.800"/><circle cx="17.500" cy="17.500" r="1.800"/>',
         'shield' => '<path d="M12 3 5 6v5.500c0 4.300 2.900 7.700 7 9.500 4.100-1.800 7-5.200 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>',

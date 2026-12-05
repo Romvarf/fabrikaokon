@@ -5,7 +5,13 @@ declare(strict_types=1);
 
 function logo_svg(): string
 {
-    return '<svg class="logo-m" viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="7" fill="currentColor"/><rect x="9" y="9" width="9.500" height="9.500" rx="1.500" fill="var(--amber)"/><rect x="21.500" y="9" width="9.500" height="9.500" rx="1.500" fill="var(--paper)"/><rect x="9" y="21.500" width="9.500" height="9.500" rx="1.500" fill="var(--paper)"/><rect x="21.500" y="21.500" width="9.500" height="9.500" rx="1.500" fill="var(--paper)"/></svg>';
+    return '<span class="logo-m">' . icon('window') . '</span>';
+}
+
+/** Логотип со ссылкой на главную. */
+function logo_html(bool $label = true): string
+{
+    return '<a class="logo" href="' . e(u('/')) . '"' . ($label ? ' aria-label="' . e(cfg('brand')) . ' — на главную"' : '') . '>' . logo_svg() . '<span class="logo-t">Фабрика окон</span></a>';
 }
 
 function render_head(array $p): string
@@ -36,10 +42,10 @@ function render_head(array $p): string
         . '<meta property="og:image" content="' . e($ogimg) . '">'
         . '<meta property="og:locale" content="ru_KZ">'
         . '<meta name="twitter:card" content="summary_large_image">'
-        . '<meta name="theme-color" content="#23272e">'
+        . '<meta name="theme-color" content="#f1f2f4">'
         . '<meta name="format-detection" content="telephone=no">'
         . '<link rel="icon" href="' . e(asset('img/favicon.svg')) . '" type="image/svg+xml">'
-        . '<link rel="preload" href="' . e(asset('fonts/onest-cyrillic-wght-normal.woff2')) . '" as="font" type="font/woff2" crossorigin>'
+        . '<link rel="preload" href="' . e(asset('fonts/manrope-cyrillic-wght-normal.woff2')) . '" as="font" type="font/woff2" crossorigin>'
         . '<link rel="stylesheet" href="' . e(asset('css/main.css')) . '">';
     foreach (schema_for($p) as $ld) {
         $h .= '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>';
@@ -104,13 +110,6 @@ function schema_for(array $p): array
 function render_header(array $p): string
 {
     $cur = $p['path'];
-    $top = '<div class="top"><div class="wrap top-in">'
-         . '<a class="top-i" href="' . e(cfg('map_url')) . '" target="_blank" rel="noopener">' . icon('pin') . '<span>г. ' . e(cfg('city')) . ', ' . e(cfg('address_short')) . '</span></a>'
-         . '<span class="top-i top-h">' . icon('clock') . '<span>' . e(cfg('hours_short')) . '</span></span>'
-         . '<span class="top-sp"></span>'
-         . '<a class="top-i" href="' . e(wa_link()) . '" target="_blank" rel="noopener">' . icon('wa') . '<span>WhatsApp</span></a>'
-         . '<a class="top-tel" href="tel:' . e(cfg('phone_raw')) . '">' . e(cfg('phone')) . '</a>'
-         . '</div></div>';
     $nav = '';
     foreach (cfg('menu', []) as [$name, $href, $sub]) {
         $sub = array_values(array_filter($sub, fn($x) => page($x[1])));
@@ -125,15 +124,14 @@ function render_header(array $p): string
         }
         $nav .= '</ul></div></li>';
     }
-    return '<a class="skip" href="#main">Перейти к содержанию</a>' . $top
-        . '<header class="hdr"><div class="wrap hdr-in">'
-        . '<a class="logo" href="' . e(u('/')) . '" aria-label="' . e(cfg('brand')) . ' — на главную">' . logo_svg() . '<span class="logo-t">Фабрика <b>окон</b></span></a>'
+    return '<a class="skip" href="#main">Перейти к содержанию</a>'
+        . '<header class="hdr"><div class="wrap"><div class="hdr-in">' . logo_html()
         . '<nav class="nav" id="nav" aria-label="Основное меню"><ul class="nav-l">' . $nav . '</ul>'
-        . '<div class="nav-m"><a class="btn btn-a" href="tel:' . e(cfg('phone_raw')) . '">' . icon('phone') . e(cfg('phone')) . '</a><a class="btn btn-o" href="' . e(wa_link()) . '" target="_blank" rel="noopener">' . icon('wa') . 'Написать в WhatsApp</a><p>' . e(cfg('hours')) . '</p></div></nav>'
-        . '<div class="hdr-r"><a class="hdr-tel" href="tel:' . e(cfg('phone_raw')) . '" aria-label="Позвонить: ' . e(cfg('phone')) . '">' . icon('phone') . '</a>'
-        . '<button class="btn btn-a hdr-cta" type="button" data-open="lead">Вызвать замерщика</button>'
+        . '<div class="nav-m"><a class="btn btn-a" href="tel:' . e(cfg('phone_raw')) . '">' . icon('phone') . e(cfg('phone')) . '</a><a class="btn btn-o" href="' . e(wa_link()) . '" target="_blank" rel="noopener">' . icon('wa') . 'Написать в WhatsApp</a><p>г. ' . e(cfg('city')) . ', ' . e(cfg('address_short')) . ' · ' . e(cfg('hours')) . '</p></div></nav>'
+        . '<div class="hdr-r"><a class="hdr-tel" href="tel:' . e(cfg('phone_raw')) . '">' . e(cfg('phone')) . '</a>'
+        . '<button class="btn btn-a btn-s hdr-cta" type="button" data-open="lead"><span class="d">Вызвать замерщика</span><span class="m">Замер</span></button>'
         . '<button class="burger" type="button" aria-controls="nav" aria-expanded="false" aria-label="Меню"><span></span></button></div>'
-        . '</div></header>';
+        . '</div></div></header>';
 }
 
 function render_footer(): string
@@ -144,28 +142,29 @@ function render_footer(): string
         foreach ($links as $l) if ($pg = page($l)) $cols .= '<li><a href="' . e(u($l)) . '">' . e($pg['n']) . '</a></li>';
         $cols .= '</ul></div>';
     }
-    return '<footer class="ftr"><div class="wrap">'
-        . '<div class="ft-top"><div class="ft-b"><a class="logo" href="' . e(u('/')) . '">' . logo_svg() . '<span class="logo-t">Фабрика <b>окон</b></span></a>'
+    return '<footer class="ftr"><div class="wrap"><div class="ft-in">'
+        . '<div class="ft-top"><div class="ft-b">' . logo_html(false)
         . '<p>Производство и монтаж окон, дверей и перегородок ' . e(cfg('city_in')) . ' и ' . 'Алматинской области.</p>'
         . '<p class="ft-ct"><a class="ft-tel" href="tel:' . e(cfg('phone_raw')) . '">' . e(cfg('phone')) . '</a><br>'
         . '<a href="mailto:' . e(cfg('email')) . '">' . e(cfg('email')) . '</a><br>г. ' . e(cfg('city')) . ', ' . e(cfg('address')) . '<br>' . e(cfg('hours')) . '</p>'
         . '<p><a class="btn btn-o btn-s" href="' . e(wa_link()) . '" target="_blank" rel="noopener">' . icon('wa') . 'WhatsApp</a></p></div>'
         . '<div class="ft-g">' . $cols . '</div></div>'
-        . '<div class="ft-bot"><span>© ' . date('Y') . ' ' . e(cfg('brand')) . '. Цены на сайте — ориентировочные и не являются публичной офертой.</span>'
+        . '<div class="ft-bot"><span>© ' . date('Y') . ' ' . e(cfg('brand')) . ' · г. ' . e(cfg('city')) . ', ' . e(cfg('address_short')) . '. Цены на сайте — ориентировочные и не являются публичной офертой.</span>'
         . '<span><a href="' . e(u('/politika-konfidencialnosti/')) . '">Политика конфиденциальности</a> · <a href="' . e(u('/karta-sajta/')) . '">Карта сайта</a></span></div>'
-        . '</div></footer>'
+        . '</div></div></footer>'
         . '<div class="mbar"><a href="tel:' . e(cfg('phone_raw')) . '">' . icon('phone') . 'Позвонить</a><a href="' . e(wa_link()) . '" target="_blank" rel="noopener">' . icon('wa') . 'WhatsApp</a><button type="button" data-open="lead">' . icon('ruler') . 'Замер</button></div>'
         . '<dialog class="dlg" id="lead" aria-labelledby="lead-h"><button class="dlg-x" type="button" data-close aria-label="Закрыть">' . icon('x') . '</button>'
         . '<p class="dlg-h" id="lead-h">Вызвать замерщика</p><p class="dlg-p">Оставьте телефон — перезвоним в рабочее время, ответим на вопросы и согласуем удобное время замера. Замер бесплатный.</p>'
         . lead_form('dlg') . '</dialog>';
 }
 
-function lead_form(string $id, string $btn = 'Жду звонка'): string
+/** Форма заявки. $note = false убирает поле комментария (короткая форма в тёмной карточке). */
+function lead_form(string $id, string $btn = 'Жду звонка', bool $note = true): string
 {
     return '<form class="lf" data-lead action="' . e(u('/api/lead.php')) . '" method="post" novalidate>'
         . '<label class="fld"><span>Ваше имя</span><input name="name" type="text" autocomplete="name" required maxlength="80"></label>'
         . '<label class="fld"><span>Телефон</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (___) ___-__-__" required></label>'
-        . '<label class="fld fld-w"><span>Комментарий <i>(необязательно)</i></span><input name="note" type="text" maxlength="300" placeholder="Например: 3 окна в квартиру, балкон"></label>'
+        . ($note ? '<label class="fld fld-w"><span>Комментарий <i>(необязательно)</i></span><input name="note" type="text" maxlength="300" placeholder="Например: 3 окна в квартиру, балкон"></label>' : '')
         . '<input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">'
         . '<button class="btn btn-a" type="submit">' . e($btn) . icon('arrow') . '</button>'
         . '<p class="lf-n">Нажимая кнопку, вы соглашаетесь с <a href="' . e(u('/politika-konfidencialnosti/')) . '">политикой конфиденциальности</a>.</p>'
@@ -177,19 +176,46 @@ function page_card(array $pg, string $tag = 'h3'): string
     $sum = tpl($pg['sum'] ?? '');
     if ($sum === '') { $sum = strip_tags(tpl($pg['lead'] ?? '')); if (mb_strlen($sum) > 130) $sum = rtrim(mb_substr($sum, 0, 128), " ,.;:—") . '…'; }
     $art = '';
-    if (!empty($pg['art'])) { [$t, $n] = array_pad(explode(':', $pg['art'], 2), 2, ''); $art = $t === 'photo' ? '<span class="pc-a pc-ph">' . photo($n, '', '(min-width: 900px) 300px, 50vw') . '</span>' : '<span class="pc-a">' . win_svg($n) . '</span>'; }
-    $price = !empty($pg['price']) ? '<span class="pc-p">от ' . money(price($pg['price'])) . '/м²</span>' : '';
-    return '<a class="pc" href="' . e(u($pg['path'])) . '">' . $art . '<span class="pc-b"><' . $tag . ' class="pc-t">' . e($pg['n']) . '</' . $tag . '><span class="pc-s">' . $sum . '</span>' . $price . '<span class="pc-m">Подробнее' . icon('arrow') . '</span></span></a>';
+    if (!empty($pg['art'])) { [$t, $n] = array_pad(explode(':', $pg['art'], 2), 2, ''); $art = '<span class="pc-a">' . ($t === 'photo' ? photo($n, '', '(min-width: 980px) 420px, 50vw') : win_svg($n)) . '</span>'; }
+    else {   // у служебных страниц рисунка нет: ставим значок, чтобы карточка не была пустой рядом с соседними
+        $ic = ['/kalkulyator/' => 'calc', '/akcii/' => 'spark', '/kontakty/' => 'pin', '/rekvizity/' => 'doc', '/politika-konfidencialnosti/' => 'lock', '/karta-sajta/' => 'grid'][$pg['path']] ?? 'window';
+        $art = '<span class="pc-a pc-i">' . icon($ic) . '</span>';
+    }
+    $price = !empty($pg['price']) ? 'от ' . money(price($pg['price'])) . '/м²' : 'Подробнее';
+    return '<a class="pc" href="' . e(u($pg['path'])) . '">' . $art . '<span class="pc-b"><' . $tag . ' class="pc-t">' . e($pg['n']) . '</' . $tag . '><span class="pc-s">' . $sum . '</span>' . more_row($price) . '</span></a>';
 }
 
-function sec(string $h, string $body, string $class = '', string $intro = ''): string
+/** Нижняя строка карточки: подпись оранжевым и стрелка. */
+function more_row(string $text = 'Подробнее'): string
+{
+    return '<span class="pc-f"><span class="pc-p">' . $text . '</span>' . icon('arrow') . '</span>';
+}
+
+/**
+ * Секция страницы. Текст, характеристики, этапы, таблицы и карта сайта выводятся в белой карточке
+ * с заголовком внутри; сетки карточек — с заголовком на сером фоне. $more — ссылка справа от заголовка.
+ */
+function sec(string $h, string $body, string $class = '', string $intro = '', string $more = ''): string
 {
     global $FO;
     $FO['secn'] = ($FO['secn'] ?? 0) + 1;
     $id = 's' . $FO['secn'];
     $head = $h !== '' ? '<h2 id="' . $id . '">' . tpl($h) . '</h2>' : '';
     if ($intro !== '') $head .= '<p class="sec-i">' . tpl($intro) . '</p>';
-    return '<section class="sec ' . $class . '"' . ($h !== '' ? ' aria-labelledby="' . $id . '"' : '') . '><div class="wrap">' . ($head !== '' ? '<div class="sec-h">' . $head . '</div>' : '') . $body . '</div></section>';
+    if ($head !== '') $head = $more !== '' ? '<div class="sec-h sec-hx"><div>' . $head . '</div>' . $more . '</div>' : '<div class="sec-h">' . $head . '</div>';
+    $inner = $head . $body;
+    if (preg_match('~\bsec-(p|s|st|t|map|split)\b~', $class)) {
+        $two = $head !== '' && preg_match('~\bsec-p\b~', $class);
+        $inner = '<div class="box' . ($two ? ' box-2' : '') . '">' . $inner . '</div>';
+        $class .= ' sec-b';
+    }
+    return '<section class="sec ' . $class . '"' . ($h !== '' ? ' aria-labelledby="' . $id . '"' : '') . '><div class="wrap">' . $inner . '</div></section>';
+}
+
+/** Ссылка-стрелка оранжевым текстом. */
+function lnk(string $text, string $href): string
+{
+    return '<a class="lnk" href="' . e(u($href)) . '">' . e($text) . icon('arrow') . '</a>';
 }
 
 function render_block(array $b, array $p): string
@@ -206,7 +232,7 @@ function render_block(array $b, array $p): string
                 [$t, $x] = $c; $url = $c[2] ?? null; $ic = $c[3] ?? null;
                 if ($url !== null && $url !== '' && $url[0] === '/' && !page($url)) $url = null;
                 $in = ($ic ? '<span class="fc-i">' . icon($ic) . '</span>' : '') . '<h3>' . tpl($t) . '</h3><p>' . tpl($x) . '</p>';
-                $h .= $url ? '<a class="fc fc-l" href="' . e(u($url)) . '">' . $in . '<span class="pc-m">Подробнее' . icon('arrow') . '</span></a>' : '<div class="fc">' . $in . '</div>';
+                $h .= $url ? '<a class="fc fc-l" href="' . e(u($url)) . '">' . $in . more_row() . '</a>' : '<div class="fc">' . $in . '</div>';
             }
             return sec($b[1], '<div class="grid g-' . min(4, max(2, count($b[2]) % 3 === 0 ? 3 : (count($b[2]) % 4 === 0 ? 4 : 3))) . '">' . $h . '</div>', 'sec-c', $b[3] ?? '');
         }
@@ -239,15 +265,12 @@ function render_block(array $b, array $p): string
             foreach ($b[2] as $l) if ($pg = page($l)) $h .= page_card($pg);
             return sec($b[1], '<div class="grid g-3">' . $h . '</div>', 'sec-k', $b[3] ?? '');
         }
-        case 'gallery': {
-            $h = '';
-            foreach ($b[2] as [$n, $alt]) $h .= '<figure class="gl">' . photo($n, $alt, '(min-width: 900px) 380px, 100vw') . '<figcaption>' . e($alt) . '</figcaption></figure>';
-            return sec($b[1], '<div class="gal">' . $h . '</div>', 'sec-g', $b[3] ?? '');
-        }
+        case 'gallery':
+            return sec($b[1], gallery_html($b[2], $b[1]), 'sec-g', $b[3] ?? '');
         case 'cta':
             return '<section class="sec sec-cta"><div class="wrap"><div class="cta"><div><h2>' . tpl($b[1]) . '</h2><p>' . tpl($b[2]) . '</p></div><div class="btns"><button class="btn btn-a" type="button" data-open="lead">Вызвать замерщика</button><a class="btn btn-w" href="' . e(wa_link()) . '" target="_blank" rel="noopener">' . icon('wa') . 'Написать в WhatsApp</a></div></div></div></section>';
         case 'prices':
-            return sec($b[1], price_cards(), 'sec-pr', $b[2] ?? '');
+            return str_replace('<section class="sec sec-pr"', '<section id="ceny" class="sec sec-pr"', sec($b[1], price_cards(), 'sec-pr', $b[2] ?? ''));
         case 'calc':
             return sec('', calc_html(), 'sec-calc');
         case 'contacts':
@@ -265,21 +288,89 @@ function render_block(array $b, array $p): string
     return '';
 }
 
+/** Лента фотографий с подписями. До трёх снимков стоят в ряд, больше — листаются. */
+function gallery_html(array $items, string $label = 'Фотографии'): string
+{
+    $h = '';
+    foreach ($items as [$n, $alt]) $h .= '<figure class="gl">' . photo($n, $alt, '(min-width: 980px) 420px, 78vw') . '<figcaption>' . e($alt) . '</figcaption></figure>';
+    return '<div class="gal' . (count($items) <= 3 ? ' gal-g' : '') . '" tabindex="0" role="region" aria-label="' . e(strip_tags(tpl($label))) . '">' . $h . '</div>';
+}
+
+/** Типовые конструкции ПВХ: короткое имя, полное имя, размер, площадь в м², страница. */
+function pvc_types(): array
+{
+    return [
+        'w1' => ['Одностворчатое', 'Одностворчатое окно', '700 × 1300 мм', 0.91, '/plastikovye-okna/odnostvorchatye-okna/'],
+        'w2' => ['Двухстворчатое', 'Двухстворчатое окно', '1300 × 1400 мм', 1.82, '/plastikovye-okna/dvukhstvorchatye-okna/'],
+        'w3' => ['Трёхстворчатое', 'Трёхстворчатое окно', '2000 × 1400 мм', 2.8, '/plastikovye-okna/tryokhstvorchatye-okna/'],
+        'bb' => ['Балконный блок', 'Балконный блок', 'дверь 700 × 2100 и окно 1300 × 1400 мм', 3.29, '/plastikovye-okna/balkonnye-bloki/'],
+    ];
+}
+
+/** Профильные системы ПВХ: ключ цены в config.php, имя, монтажная ширина, стеклопакет, кому подойдёт, страница. */
+function pvc_systems(): array
+{
+    return [
+        ['smart-pro-60', 'Smart Pro 60', '60 мм', '24 или 32 мм', 'Квартиры, дачи, коммерческие помещения: когда важен разумный бюджет', '/brendy/okna-smart/smart-pro-60/'],
+        ['rehau-blitz', 'Rehau Blitz', '60 мм', 'до 32 мм', 'Городские квартиры и новостройки, замена старых окон', '/rehau/rehau-blitz/'],
+        ['smart-termo-70', 'Smart Termo 70', '70 мм', 'до 40 мм', 'Угловые квартиры, верхние этажи, частные дома', '/brendy/okna-smart/smart-termo-70/'],
+        ['rehau-geneo', 'Rehau Geneo', '86 мм', 'до 53 мм', 'Энергоэффективные дома, панорамные проёмы, шумные улицы', '/rehau/rehau-geneo/'],
+    ];
+}
+
+/** Ориентир цены изделия: площадь × ставка, округление до тысячи. Та же формула в assets/js/main.js. */
+function pick_from(float $area, int $rate): int { return (int)(round($area * $rate / 1000) * 1000); }
+function num(int $v): string { return number_format($v, 0, ',', "\u{00A0}"); }
+
+/**
+ * Карточка выбора. $mode = 'calc' — калькулятор первого экрана (конструкция и профиль, цена изделия),
+ * 'profile' — выбор профильной системы на странице продукта. Выбор пересчитывает и карточки price_cards().
+ */
+function pick_html(string $mode): string
+{
+    $types = pvc_types(); $sys = pvc_systems();
+    $data = ['types' => [], 'sys' => []];
+    foreach ($types as $k => $t) $data['types'][$k] = [$t[0], $t[2], $t[3]];
+    foreach ($sys as $x) $data['sys'][] = [$x[1], price($x[0]), $x[2], $x[3], $x[4], page($x[5]) ? u($x[5]) : ''];
+    $chips = '';
+    foreach ($sys as $i => $x) $chips .= '<button class="ps" type="button" data-pick-sys="' . $i . '" aria-pressed="' . ($i === 0 ? 'true' : 'false') . '"><b>' . e($x[1]) . '</b><span>от ' . num(price($x[0])) . "\u{00A0}₸/м²</span></button>";
+    $attr = ' data-pick="' . e(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"';
+    $s0 = $sys[0];
+    if ($mode === 'calc') {
+        $tiles = '';
+        foreach ($types as $k => $t) $tiles .= '<button class="pt" type="button" data-pick-type="' . $k . '" aria-pressed="' . ($k === 'w2' ? 'true' : 'false') . '"><span class="pt-a">' . win_svg($k) . '</span><span>' . e($t[0]) . '</span></button>';
+        $t0 = $types['w2'];
+        return '<div class="pick box"' . $attr . '>'
+            . '<div class="pick-h"><h2>Рассчитайте окно за минуту</h2><span class="ti">' . icon('calc') . '</span></div>'
+            . '<div><p class="pick-l" id="pk-t">1. Конструкция</p><div class="pick-t" role="group" aria-labelledby="pk-t">' . $tiles . '</div></div>'
+            . '<div><p class="pick-l" id="pk-s">2. Профиль</p><div class="pick-s" role="group" aria-labelledby="pk-s">' . $chips . '</div></div>'
+            . '<div class="pick-r"><div aria-live="polite"><p class="pick-k">Ориентир по цене</p><p class="pick-p">от <span data-out="total">' . num(pick_from($t0[3], price($s0[0]))) . "</span>\u{00A0}₸</p>"
+            . '<p class="pick-d" data-out="desc">' . e($t0[0] . ' · ' . $t0[2] . ' · ' . $s0[1]) . '</p></div>'
+            . '<button class="btn btn-a" type="button" data-open="lead" data-note="pick">Вызвать замерщика' . icon('arrow') . '</button></div>'
+            . '<p class="pick-n">Однокамерный стеклопакет, цена за изделие. Монтаж стандартного окна от ' . money(price('install')) . '. Точную стоимость считаем после бесплатного замера. <a href="/kalkulyator/">Подробный калькулятор</a></p></div>';
+    }
+    return '<div class="pick box"' . $attr . '>'
+        . '<div><h2>Выберите профиль</h2><p class="pick-i">Цены на типовые окна ниже пересчитаются под выбранную систему.</p></div>'
+        . '<div class="pick-s" role="group" aria-label="Профильная система">' . $chips . '</div>'
+        . '<div class="pick-info" aria-live="polite"><p class="pick-name" data-out="sysName">' . e($s0[1]) . '</p><dl>'
+        . '<div><dt>Монтажная ширина</dt><dd data-out="sysDepth">' . e($s0[2]) . '</dd></div>'
+        . '<div><dt>Стеклопакет</dt><dd data-out="sysGlass">' . e($s0[3]) . '</dd></div>'
+        . '<div><dt>Кому подойдёт</dt><dd data-out="sysWho">' . e($s0[4]) . '</dd></div></dl>'
+        . (page($s0[5]) ? '<a class="lnk" data-out-href="sysUrl" href="' . e($s0[5]) . '">Подробнее о системе' . icon('arrow') . '</a>' : '') . '</div>'
+        . '<div class="pick-r"><div><p class="pick-k">Цена за м² изделия</p><p class="pick-p">от <span data-out="sysPrice">' . num(price($s0[0])) . "</span>\u{00A0}₸</p></div>"
+        . '<button class="btn btn-a" type="button" data-open="lead" data-note="pick">Получить расчёт' . icon('arrow') . '</button></div></div>';
+}
+
 function price_cards(): string
 {
-    $rate = price('pvc');
-    $items = [
-        ['Одностворчатое окно', 'w1', '700 × 1300 мм', 0.7 * 1.3, '/plastikovye-okna/odnostvorchatye-okna/'],
-        ['Двухстворчатое окно', 'w2', '1300 × 1400 мм', 1.3 * 1.4, '/plastikovye-okna/dvukhstvorchatye-okna/'],
-        ['Трёхстворчатое окно', 'w3', '2000 × 1400 мм', 2.0 * 1.4, '/plastikovye-okna/tryokhstvorchatye-okna/'],
-        ['Балконный блок', 'bb', 'дверь 700 × 2100 + окно 1300 × 1400 мм', 0.7 * 2.1 + 1.3 * 1.4, '/plastikovye-okna/balkonnye-bloki/'],
-    ];
+    $s0 = pvc_systems()[0];
+    $rate = price($s0[0]);
     $h = '';
-    foreach ($items as [$t, $k, $size, $area, $url]) {
-        $from = (int)(round($area * $rate / 1000) * 1000);
-        $h .= '<a class="prc" href="' . e(u($url)) . '"><span class="prc-a">' . win_svg($k) . '</span><h3>' . e($t) . '</h3><span class="prc-s">' . e($size) . '</span><span class="prc-p">от ' . money($from) . '</span><span class="pc-m">Комплектации' . icon('arrow') . '</span></a>';
+    foreach (pvc_types() as $k => [$short, $name, $size, $area, $url]) {
+        $h .= '<a class="prc" href="' . e(u($url)) . '"><span class="prc-a">' . win_svg($k) . '</span><h3>' . e($name) . '</h3><span class="prc-s">' . e($size) . '</span>'
+            . '<span class="prc-p">от <span data-price-area="' . $area . '">' . num(pick_from($area, $rate)) . "</span>\u{00A0}₸</span>" . more_row('Комплектации') . '</a>';
     }
-    return '<div class="grid g-4">' . $h . '</div><p class="note">Ориентир для профиля Smart Pro 60 с однокамерным стеклопакетом, из расчёта ' . money($rate) . ' за м² изделия. Точная цена зависит от профиля, стеклопакета, фурнитуры и условий монтажа — её считает инженер после замера.</p>';
+    return '<div class="grid g-4">' . $h . '</div><p class="note">Ориентир для профиля <span data-out="sysName">' . e($s0[1]) . '</span> с однокамерным стеклопакетом, из расчёта <span data-out="sysRate">' . money($rate) . '</span> за м² изделия. Точная цена зависит от профиля, стеклопакета, фурнитуры и условий монтажа — её считает инженер после замера.</p>';
 }
 
 function calc_html(): string
@@ -348,24 +439,23 @@ function render_page(string $path): string
         $facts = '';
         foreach ($p['facts'] ?? [] as [$v, $k]) $facts .= '<li><b>' . tpl($v) . '</b><span>' . tpl($k) . '</span></li>';
         $plain = !empty($p['plain']);
-        $btns = $plain ? '' : '<div class="btns"><button class="btn btn-a" type="button" data-open="lead">Вызвать замерщика</button><a class="btn btn-o" href="' . e(u('/kalkulyator/')) . '">' . icon('calc') . 'Рассчитать стоимость</a></div>';
-        $a = art($p['art'] ?? null, $p['h1'], false);
-        $html .= '<section class="ph' . ($a === '' ? ' ph-n' : '') . '"><div class="wrap"><nav class="bc" aria-label="Хлебные крошки"><ol>' . $bc . '</ol></nav>'
-              . '<div class="ph-g"><div class="ph-t">' . (!empty($p['date']) ? '<p class="eyebrow">' . e(date_ru($p['date'])) . ' · Полезное</p>' : '')
+        $picker = !empty($p['picker']);
+        $second = $picker ? '<a class="btn btn-o" href="#ceny">Цены на типовые окна</a>' : '<a class="btn btn-o" href="' . e(u('/kalkulyator/')) . '">' . icon('calc') . 'Рассчитать стоимость</a>';
+        $btns = $plain ? '' : '<div class="btns"><button class="btn btn-a" type="button" data-open="lead">Вызвать замерщика' . icon('arrow') . '</button>' . $second . '</div>';
+        $shot = '';
+        if ($picker && !empty($p['shot'])) $shot = '<figure class="shot">' . photo($p['shot'][0], $p['shot'][1], '(min-width: 980px) 640px, 100vw', false) . '<figcaption>' . e($p['shot'][2] ?? $p['shot'][1]) . '</figcaption></figure>';
+        $a = $picker ? pick_html('profile') : art($p['art'] ?? null, $p['h1'], false);
+        $html .= '<section class="ph' . ($a === '' ? ' ph-n' : '') . '"><div class="wrap ph-g"><div class="ph-t"><nav class="bc" aria-label="Хлебные крошки"><ol>' . $bc . '</ol></nav>'
+              . (!empty($p['date']) ? '<p class="badge"><i></i>' . e(date_ru($p['date'])) . ' · Полезное</p>' : '')
               . '<h1>' . tpl($p['h1']) . '</h1>' . (!empty($p['lead']) ? '<p class="lead">' . tpl($p['lead']) . '</p>' : '')
-              . ($facts ? '<ul class="facts">' . $facts . '</ul>' : '') . $btns . '</div>' . $a . '</div></div></section>';
+              . ($facts ? '<ul class="facts">' . $facts . '</ul>' : '') . $btns . $shot . '</div>' . ($a !== '' ? '<div class="ph-a">' . $a . '</div>' : '') . '</div></section>';
         foreach ($p['b'] ?? [] as $b) $html .= render_block($b, $p);
-        if (!empty($p['faq'])) {
-            $f = '';
-            foreach ($p['faq'] as [$q, $ans]) $f .= '<details class="qa"><summary><h3>' . tpl($q) . '</h3>' . icon('chev') . '</summary><div class="qa-a"><p>' . tpl($ans) . '</p></div></details>';
-            $html .= sec($p['faq_h'] ?? 'Частые вопросы', '<div class="faq">' . $f . '</div>', 'sec-f');
-        }
         if (!empty($p['rel'])) {
             $r = '';
             foreach ($p['rel'] as $l) if ($pg = page($l)) $r .= page_card($pg);
             $html .= sec('Смотрите также', '<div class="grid g-3">' . $r . '</div>', 'sec-k sec-rel');
         }
-        if (!$plain) $html .= lead_band();
+        $html .= end_block($p, !$plain);
     }
     $html .= '</main>' . render_footer() . '<script src="' . e(asset('js/main.js')) . '" defer></script>'
         . ($FO['mode'] === 'preview' ? '<script src="' . e(asset('js/preview.js')) . '" defer></script>' : '') . '</body></html>';
@@ -390,13 +480,28 @@ function fix_links(string $html): string
     }, $html);
 }
 
-function lead_band(): string
+/**
+ * Конец страницы: слева частые вопросы, справа тёмная карточка с формой и контактами.
+ * Без вопросов карточка заявки занимает всю ширину; $form = false оставляет только вопросы.
+ */
+function end_block(array $p, bool $form = true, string $more = ''): string
 {
-    return '<section class="sec band" id="zayavka"><div class="wrap band-g"><div><h2>Рассчитаем стоимость и приедем на замер</h2>'
-        . '<p>Оставьте телефон: перезвоним в рабочее время, уточним задачу и подберём профиль, стеклопакет и фурнитуру под ваш бюджет. Замер — бесплатно.</p>'
-        . '<ul class="band-l"><li>' . icon('check') . 'Договор и фиксированная цена после замера</li><li>' . icon('check') . 'Гарантия ' . e(term('warranty')) . '</li><li>' . icon('check') . 'Рассрочка 0% через банк-партнёр</li></ul>'
-        . '<p class="band-t">Или позвоните: <a href="tel:' . e(cfg('phone_raw')) . '">' . e(cfg('phone')) . '</a></p></div>'
-        . '<div class="band-f">' . lead_form('band', 'Получить расчёт') . '</div></div></section>';
+    $fq = '';
+    if (!empty($p['faq'])) {
+        $f = '';
+        foreach ($p['faq'] as [$q, $ans]) $f .= '<details class="qa"><summary><h3>' . tpl($q) . '</h3>' . icon('plus') . '</summary><div class="qa-a"><p>' . tpl($ans) . '</p></div></details>';
+        $fq = '<div class="fq"><h2>' . tpl($p['faq_h'] ?? 'Частые вопросы') . '</h2><div class="faq">' . $f . '</div>' . ($more !== '' ? '<p class="more">' . $more . '</p>' : '') . '</div>';
+    }
+    $cb = '';
+    if ($form) {
+        $cb = '<div class="cb"><div class="cb-h"><h2>Перезвоним и посчитаем</h2><p class="cb-p">Оставьте телефон: менеджер уточнит задачу и назовёт ориентир по цене. Замер бесплатный, цена фиксируется в договоре.</p></div>'
+            . lead_form('end', 'Вызвать замерщика', false)
+            . '<ul class="cb-l"><li><a class="cb-tel" href="tel:' . e(cfg('phone_raw')) . '">' . icon('phone') . e(cfg('phone')) . '</a></li>'
+            . '<li><a href="' . e(wa_link()) . '" target="_blank" rel="noopener">' . icon('chat') . 'Написать в WhatsApp</a></li>'
+            . '<li class="cb-ad">' . icon('pin') . '<span>г. ' . e(cfg('city')) . ', ' . e(cfg('address_short')) . '<br>' . e(cfg('hours')) . '</span></li></ul></div>';
+    }
+    if ($fq === '' && $cb === '') return '';
+    return '<section class="sec end' . ($fq === '' || $cb === '' ? ' end-1' : '') . '"' . ($form ? ' id="zayavka"' : '') . '><div class="wrap end-g">' . $fq . $cb . '</div></section>';
 }
 
 function date_ru(string $ymd): string

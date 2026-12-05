@@ -1,4 +1,4 @@
-/* «Фабрика окон»: меню, окно заявки, формы, калькулятор. Без зависимостей. */
+/* «Фабрика окон»: меню, окно заявки, формы, калькуляторы. Без зависимостей. */
 (function () {
   'use strict';
   var d = document;
@@ -10,7 +10,7 @@
     if (b) b.setAttribute('aria-expanded', 'false');
     d.body.classList.remove('nav-open');
   }
-  function isMobileNav() { return window.matchMedia('(max-width: 1140px)').matches; }
+  function isMobileNav() { return window.matchMedia('(max-width: 1200px)').matches; }
 
   d.addEventListener('click', function (e) {
     var t = e.target;
@@ -33,12 +33,24 @@
       return;
     }
     if (t.closest('.nav a') && isMobileNav()) closeNav();
+    if (t.classList && t.classList.contains('hdr') && d.body.classList.contains('nav-open')) { closeNav(); return; } // клик по затемнению под меню
+
+    // ── Выбор конструкции и профиля ──
+    var pt = t.closest('[data-pick-type]');
+    if (pt) { pk.type = pt.getAttribute('data-pick-type'); pick(); return; }
+    var ps = t.closest('[data-pick-sys]');
+    if (ps) { pk.sys = +ps.getAttribute('data-pick-sys'); pick(); return; }
 
     // ── Окно заявки ──
     var opener = t.closest('[data-open]');
     if (opener) {
       var dlg = d.getElementById(opener.getAttribute('data-open'));
-      if (dlg && dlg.showModal) { closeNav(); dlg.showModal(); var f = dlg.querySelector('input[name=name]'); if (f) f.focus(); }
+      if (dlg && dlg.showModal) {
+        closeNav(); dlg.showModal();
+        var note = dlg.querySelector('input[name=note]');
+        if (note && opener.getAttribute('data-note') === 'pick' && pk.note) note.value = pk.note; // выбор из калькулятора уходит менеджеру вместе с заявкой
+        var f = dlg.querySelector('input[name=name]'); if (f) f.focus();
+      }
       else if (dlg) { d.getElementById('zayavka') && d.getElementById('zayavka').scrollIntoView(); }
       return;
     }
@@ -131,6 +143,28 @@
       + (extras.length ? ', дополнительно: ' + extras.join(', ') : '') + (ok ? '. Калькулятор показал от ' + money(rounded).replace(/ /g, ' ') + '.' : '.');
     c.querySelector('[data-out=wa]').setAttribute('href', 'https://wa.me/' + cfg.wa + '?text=' + encodeURIComponent(text));
   }
-  window.FO_init = function () { var c = d.querySelector('[data-calc]'); if (c) calc(c); t0 = Date.now(); };
+  // ── Калькулятор первого экрана и выбор профиля ──
+  // Данные лежат в атрибуте data-pick (см. pick_html() в src/render.php). Формула та же, что в pick_from().
+  var pk = { type: 'w2', sys: 0, note: '' };
+  function nb(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0'); }
+  function each(sel, fn) { Array.prototype.forEach.call(d.querySelectorAll(sel), fn); }
+  function pick() {
+    var root = d.querySelector('[data-pick]'), D;
+    if (!root) return;
+    try { D = JSON.parse(root.getAttribute('data-pick')); } catch (e) { return; }
+    var T = D.types[pk.type] || D.types.w2, S = D.sys[pk.sys] || D.sys[0];
+    var from = function (area) { return Math.round(area * S[1] / 1000) * 1000; };
+    var out = { total: nb(from(T[2])), desc: T[0] + ' · ' + T[1] + ' · ' + S[0], sysName: S[0], sysDepth: S[2], sysGlass: S[3], sysWho: S[4], sysPrice: nb(S[1]), sysRate: nb(S[1]) + '\u00A0₸' };
+    each('[data-pick-type]', function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-pick-type') === pk.type)); });
+    each('[data-pick-sys]', function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-pick-sys') === pk.sys)); });
+    each('[data-out]', function (el) { var k = el.getAttribute('data-out'); if (out.hasOwnProperty(k)) el.textContent = out[k]; });
+    each('[data-price-area]', function (el) { el.textContent = nb(from(parseFloat(el.getAttribute('data-price-area')))); });
+    each('[data-out-href]', function (a) { if (S[5]) a.setAttribute('href', S[5]); });
+    pk.note = d.querySelector('[data-pick-type]')
+      ? T[0] + ', ' + T[1] + ', профиль ' + S[0] + '. Калькулятор показал от ' + nb(from(T[2])) + ' ₸'
+      : 'Профиль ' + S[0] + ', от ' + nb(S[1]) + ' ₸ за м²';
+  }
+
+  window.FO_init = function () { var c = d.querySelector('[data-calc]'); if (c) calc(c); pick(); t0 = Date.now(); };
   if (d.readyState !== 'loading') window.FO_init(); else d.addEventListener('DOMContentLoaded', window.FO_init);
 })();

@@ -7,65 +7,66 @@ function render_home(array $p): string
     $city = e(cfg('city_in'));
     $h = '';
 
-    // 1. Первый экран
-    $facts = '';
-    foreach ($p['facts'] as [$v, $k]) $facts .= '<li><b>' . tpl($v) . '</b><span>' . tpl($k) . '</span></li>';
+    // 1. Первый экран: заголовок и доверие слева, калькулятор справа (на телефоне калькулятор сразу под заголовком)
+    $trust = '';
+    foreach ($p['trust'] as [$ic, $v, $k]) $trust .= '<li><span class="ti">' . icon($ic) . '</span><p><b>' . tpl($v) . '</b><span>' . tpl($k) . '</span></p></li>';
     $h .= '<section class="hero"><div class="wrap hero-g"><div class="hero-t">'
-        . '<p class="eyebrow">' . icon('factory') . 'Собственное производство ' . $city . '</p>'
-        . '<h1>' . tpl($p['h1']) . '</h1><p class="lead">' . tpl($p['lead']) . '</p>'
-        . '<div class="btns"><button class="btn btn-a btn-l" type="button" data-open="lead">Вызвать замерщика' . icon('arrow') . '</button><a class="btn btn-o btn-l" href="' . e(u('/kalkulyator/')) . '">' . icon('calc') . 'Рассчитать стоимость</a></div>'
-        . '<ul class="facts">' . $facts . '</ul></div>'
-        . '<div class="hero-a"><div class="hero-ph">' . photo('cottage', 'Загородный дом с окнами и балконными дверями нашего производства', '(min-width: 900px) 600px, 100vw', false) . '</div>'
-        . '<div class="hero-c hero-c1">' . win_svg('w2') . '<p><b>Пластиковые окна</b><span>от ' . money(price('pvc')) . ' за м²</span></p></div>'
-        . '<div class="hero-c hero-c2">' . icon('shield') . '<p><b>Гарантия ' . e(term('warranty')) . '</b><span>на изделия и монтаж</span></p></div>'
-        . '</div></div></section>';
+        . '<p class="badge"><i></i>Собственное производство ' . $city . '</p>'
+        . '<h1>' . tpl($p['h1']) . '</h1><p class="lead">' . tpl($p['lead']) . '</p></div>'
+        . pick_html('calc')
+        . '<div class="hero-x"><ul class="trust">' . $trust . '</ul>'
+        . '<figure class="shot">' . photo('consult', 'Менеджер показывает клиенту образец профиля в шоуруме', '(min-width: 980px) 660px, 100vw', false)
+        . '<figcaption>' . icon('pin') . 'Шоурум: ' . e(cfg('address_short')) . '</figcaption></figure></div>'
+        . '</div></section>';
 
     // 2. Каталог
     $cat = '';
-    foreach ($p['catalog'] as [$path, $art, $note]) {
+    foreach ($p['catalog'] as [$path, $art, $note, $tag]) {
         $pg = page($path);
         if (!$pg) continue;
         [$t, $n] = explode(':', $art, 2);
-        $a = $t === 'photo' ? '<span class="tile-a tile-ph">' . photo($n, '', '(min-width: 900px) 300px, 50vw') . '</span>' : '<span class="tile-a">' . win_svg($n) . '</span>';
-        $cat .= '<a class="tile" href="' . e(u($path)) . '">' . $a . '<span class="tile-b"><h3>' . e($pg['n']) . '</h3><span>' . tpl($note) . '</span></span>' . icon('arrow', 'tile-i') . '</a>';
+        $a = '<span class="pc-a">' . ($t === 'photo' ? photo($n, '', '(min-width: 980px) 320px, 50vw') : win_svg($n)) . '</span>';
+        $cat .= '<a class="pc" href="' . e(u($path)) . '">' . $a . '<span class="pc-b"><h3 class="pc-t">' . e($pg['n']) . '</h3><span class="pc-s">' . tpl($note) . '</span>' . more_row(tpl($tag)) . '</span></a>';
     }
-    $h .= sec('Что мы производим и устанавливаем', '<div class="tiles">' . $cat . '</div>', 'sec-cat', 'Окна, двери и светопрозрачные конструкции из ПВХ, алюминия и дерева — для квартиры, дома и бизнеса.');
+    $h .= sec('Что производим и устанавливаем', '<div class="grid g-4">' . $cat . '</div>', 'sec-cat', 'Окна, двери и светопрозрачные конструкции из ПВХ, алюминия и дерева — для квартиры, дома и бизнеса.', lnk('Все цены', '/ceny/'));
 
-    // 3. Преимущества
-    $adv = '';
-    foreach ($p['adv'] as [$ic, $t, $x]) $adv .= '<div class="fc"><span class="fc-i">' . icon($ic) . '</span><h3>' . tpl($t) . '</h3><p>' . tpl($x) . '</p></div>';
-    $h .= sec('Почему окна заказывают у производителя', '<div class="grid g-3">' . $adv . '</div>', 'sec-c sec-tint');
+    // 3. Три акцента: рассрочка, замер, гарантия
+    $pr = $p['promo'];
+    $h .= '<section class="sec sec-promo" aria-label="Условия"><div class="wrap promo">'
+        . '<div class="promo-o"><p class="promo-n">0%</p><h3>' . tpl($pr['pay'][0]) . '</h3><p>' . tpl($pr['pay'][1]) . '</p>' . (page($pr['pay'][3]) ? lnk($pr['pay'][2], $pr['pay'][3]) : '') . '</div>'
+        . '<div class="promo-w"><span class="ti">' . icon('ruler') . '</span><h3>' . tpl($pr['measure'][0]) . '</h3><p>' . tpl($pr['measure'][1]) . '</p><button class="lnk" type="button" data-open="lead">' . e($pr['measure'][2]) . icon('arrow') . '</button></div>'
+        . '<div class="promo-d"><span class="ti">' . icon('shield') . '</span><h3>' . tpl($pr['warranty'][0]) . '</h3><p>' . tpl($pr['warranty'][1]) . '</p>' . (page($pr['warranty'][3]) ? lnk($pr['warranty'][2], $pr['warranty'][3]) : '') . '</div>'
+        . '</div></section>';
 
-    // 4. Цены
-    $h .= sec('Цены на пластиковые окна', price_cards() . '<p class="more"><a class="btn btn-o" href="' . e(u('/ceny/')) . '">Все цены' . icon('arrow') . '</a></p>', 'sec-pr', 'Ориентиры для самых частых конструкций. Итог зависит от профиля, стеклопакета и комплектации.');
-
-    // 5. Этапы
+    // 4. Этапы
     $st = '';
     foreach ($p['steps'] as $i => [$t, $x]) $st .= '<li class="st"><span class="st-n">' . ($i + 1) . '</span><h3>' . tpl($t) . '</h3><p>' . tpl($x) . '</p></li>';
-    $h .= sec('Как мы работаем', '<ol class="steps steps-5">' . $st . '</ol>', 'sec-st sec-dark', 'От заявки до готовых окон — пять понятных шагов и один ответственный менеджер.');
+    $h .= sec('Как мы работаем', '<ol class="steps steps-5">' . $st . '</ol>', 'sec-st', 'От заявки до готовых окон — пять понятных шагов и один ответственный менеджер.');
 
-    // 6. Работы
-    $gal = '';
-    foreach ($p['works'] as [$n, $alt]) $gal .= '<figure class="gl">' . photo($n, $alt, '(min-width: 900px) 380px, 100vw') . '<figcaption>' . e($alt) . '</figcaption></figure>';
-    $h .= sec('Наши работы', '<div class="gal">' . $gal . '</div><p class="more"><a class="btn btn-o" href="' . e(u('/proekty/')) . '">Смотреть проекты' . icon('arrow') . '</a></p>', 'sec-g', 'Частные дома, террасы, веранды и квартиры: что получается, когда остекление проектируют под объект.');
+    // 5. Работы
+    $h .= sec('Наши работы', gallery_html($p['works'], 'Наши работы'), 'sec-g', 'Частные дома, террасы, веранды и квартиры: что получается, когда остекление проектируют под объект.', lnk('Смотреть проекты', '/proekty/'));
 
-    // 7. Системы
+    // 6. Цены на типовые окна: пересчитываются под профиль, выбранный в калькуляторе
+    $h .= str_replace('<section class="sec sec-pr"', '<section id="ceny" class="sec sec-pr"',
+        sec('Цены на типовые окна', price_cards(), 'sec-pr', 'Ориентиры для самых частых конструкций. Смените профиль в калькуляторе наверху — цены пересчитаются.', lnk('Все цены', '/ceny/')));
+
+    // 7. Преимущества
+    $adv = '';
+    foreach ($p['adv'] as [$ic, $t, $x]) $adv .= '<div class="fc fc-r"><span class="fc-i">' . icon($ic) . '</span><div><h3>' . tpl($t) . '</h3><p>' . tpl($x) . '</p></div></div>';
+    $h .= sec('Почему окна заказывают у производителя', '<div class="grid g-3">' . $adv . '</div>', 'sec-c');
+
+    // 8. Системы
     $br = '';
     foreach ($p['systems'] as [$name, $what, $path]) $br .= '<a class="sys" href="' . e(u($path)) . '"><b>' . e($name) . '</b><span>' . e($what) . '</span></a>';
-    $h .= sec('Профильные системы, с которыми мы работаем', '<div class="syss">' . $br . '</div>', 'sec-sys sec-tint', 'Подбираем систему под задачу и бюджет: от практичного ПВХ до тёплого алюминия и дерева.');
+    $h .= sec('Профильные системы, с которыми мы работаем', '<div class="syss">' . $br . '</div>', 'sec-sys', 'Подбираем систему под задачу и бюджет: от практичного ПВХ до тёплого алюминия и дерева.');
 
-    // 8. Сервис
+    // 9. Сервис
     $sv = '';
-    foreach ($p['service'] as [$ic, $path, $x]) { $pg = page($path); if ($pg) $sv .= '<a class="fc fc-l" href="' . e(u($path)) . '"><span class="fc-i">' . icon($ic) . '</span><h3>' . e($pg['n']) . '</h3><p>' . tpl($x) . '</p><span class="pc-m">Подробнее' . icon('arrow') . '</span></a>'; }
+    foreach ($p['service'] as [$ic, $path, $x]) { $pg = page($path); if ($pg) $sv .= '<a class="fc fc-l" href="' . e(u($path)) . '"><span class="fc-i">' . icon($ic) . '</span><h3>' . e($pg['n']) . '</h3><p>' . tpl($x) . '</p>' . more_row() . '</a>'; }
     $h .= sec('Сервис от замера до гарантии', '<div class="grid g-3">' . $sv . '</div>', 'sec-c');
 
-    // 9. Текст
-    $h .= sec('', '<div class="split"><div class="prose"><h2>' . tpl($p['about_h']) . '</h2>' . tpl($p['about']) . '</div><div class="art art-photo">' . photo('production', 'Производственная линия: обработка профиля для окон') . photo('consult', 'Менеджер показывает клиенту образец профиля в шоуруме') . '</div></div>', 'sec-split sec-about');
-
-    // 10. Вопросы
-    $f = '';
-    foreach ($p['faq'] as [$q, $ans]) $f .= '<details class="qa"><summary><h3>' . tpl($q) . '</h3>' . icon('chev') . '</summary><div class="qa-a"><p>' . tpl($ans) . '</p></div></details>';
-    $h .= sec('Ответы на вопросы', '<div class="faq">' . $f . '</div><p class="more"><a class="btn btn-o" href="' . e(u('/voprosy-i-otvety/')) . '">Все вопросы' . icon('arrow') . '</a></p>', 'sec-f sec-tint');
+    // 10. Текст о компании
+    $h .= sec('', '<div class="split"><div class="prose"><h2>' . tpl($p['about_h']) . '</h2>' . tpl($p['about']) . '</div><div class="duo">' . photo('production', 'Производственная линия: обработка профиля для окон') . photo('pvc-brick', 'Двухстворчатое окно ПВХ в кирпичном доме') . '</div></div>', 'sec-split sec-about');
 
     // 11. География
     $geo = '';
@@ -74,7 +75,8 @@ function render_home(array $p): string
 
     // 12. Полезное
     $posts = array_slice(children('/blog/'), 0, 3);
-    if ($posts) $h .= sec('Полезное', '<div class="grid g-3">' . implode('', array_map('page_card', $posts)) . '</div><p class="more"><a class="btn btn-o" href="' . e(u('/blog/')) . '">Все статьи' . icon('arrow') . '</a></p>', 'sec-k');
+    if ($posts) $h .= sec('Полезное', '<div class="grid g-3">' . implode('', array_map('page_card', $posts)) . '</div>', 'sec-k', '', lnk('Все статьи', '/blog/'));
 
-    return $h . lead_band();
+    // 13. Вопросы и заявка
+    return $h . end_block($p + ['faq_h' => 'Ответы на вопросы'], true, page('/voprosy-i-otvety/') ? lnk('Все вопросы', '/voprosy-i-otvety/') : '');
 }
