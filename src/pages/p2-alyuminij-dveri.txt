@@ -246,7 +246,7 @@ facts: от {p:alu-warm} = тёплый профиль, м² | до 2700 мм = 
 В панельных домах подоконный блок бывает частью несущей стены, и его снос нужно согласовывать. В монолитных домах и частных постройках это решается проще.
 ? Нужна ли ручка с двух сторон?
 Да, если на балкон выходят часто. Иначе дверь может захлопнуться, пока вы снаружи.
-rel: /plastikovye-okna/balkonnye-dveri/ /razdvizhnye-dveri/razdvizhnye-dveri-dlya-balkonov/ /alyuminievye-dveri/alyuminievye-dveri-s-nizkim-porogom/
+rel: /plastikovye-okna/plastikovye-balkonnye-dveri/ /razdvizhnye-dveri/razdvizhnye-dveri-dlya-balkonov/ /alyuminievye-dveri/alyuminievye-dveri-s-nizkim-porogom/
 
 @ /alyuminievye-dveri/alyuminievye-tamburnye-dveri/
 d: Алюминиевые тамбурные двери в Алматы: входные группы с тамбуром для домов, подъездов, офисов и магазинов. Тёплая наружная и холодная внутренняя дверь, размеры тамбура.

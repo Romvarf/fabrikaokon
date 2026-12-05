@@ -213,7 +213,7 @@ facts: 78–92 мм = толщина бруса | до 2,5 м = высота п�
 Да, при хорошем покрытии и защите нижнего бруска. Для открытых всем ветрам фасадов надёжнее дерево-алюминий.
 ? Одинаковыми ли будут дверь и окна по цвету?
 Да, если заказать их вместе: древесина из одной партии и покрытие одного замеса.
-rel: /plastikovye-okna/balkonnye-dveri/ /derevyannye-okna/derevo-alyuminievye-dveri/ /derevyannye-okna/panoramnye-derevyannye-okna/
+rel: /plastikovye-okna/plastikovye-balkonnye-dveri/ /derevyannye-okna/derevo-alyuminievye-dveri/ /derevyannye-okna/panoramnye-derevyannye-okna/
 
 @ /derevyannye-okna/derevo-alyuminievye-dveri/
 d: Дерево-алюминиевые двери в Алматы от {p:woodalu} за м²: деревянное полотно с алюминиевой накладкой снаружи. Балконные и террасные двери, порталы, порог, цвета.
