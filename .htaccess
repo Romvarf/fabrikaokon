@@ -1,0 +1,15 @@
+# «Фабрика окон»: все адреса обрабатывает index.php
+Options -Indexes
+RewriteEngine On
+RewriteRule ^(src|data|tools)/ - [F,L]
+RewriteRule ^(config\.php|build\.php|README\.md)$ - [F,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType text/css "access plus 1 month"
+  ExpiresByType application/javascript "access plus 1 month"
+</IfModule>
