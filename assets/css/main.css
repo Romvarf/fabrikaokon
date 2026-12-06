@@ -65,7 +65,7 @@ button.lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;text-
 /* Шапка: белая карточка, которая остаётся у верхнего края */
 .hdr{position:sticky;top:clamp(6px,1vw,12px);z-index:50;margin-top:clamp(10px,1.2vw,16px)}
 .hdr-in{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:10px 10px 10px clamp(14px,1.6vw,22px);background:var(--card);border-radius:var(--r);box-shadow:var(--sh),0 0 0 1px rgba(26,29,33,.04)}
-.logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);white-space:nowrap;flex:none}
+.logo{display:inline-flex;align-items:center;gap:10px;min-height:44px;text-decoration:none;color:var(--ink);white-space:nowrap;flex:none}
 .logo-m{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:11px;background:var(--amber);color:var(--ink);flex:none}
 .logo-m .ic{width:20px;height:20px;stroke-width:2}
 .logo-t{font-size:1.1875rem;font-weight:800;letter-spacing:-.02em;line-height:1}
@@ -145,7 +145,7 @@ button.lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;text-
 .pick-p{font-weight:800;font-size:clamp(2.125rem,1rem + 2.4vw,2.875rem);line-height:1.1;letter-spacing:-.04em;white-space:nowrap}
 .pick-d{margin-top:4px;font-size:.875rem;color:var(--dark-t)}
 .pick-r .btn{flex:1 1 230px}
-.pick-n{margin-top:-6px;font-size:.8125rem;color:var(--mute)}
+.pick-n{margin-top:-6px;font-size:.8125rem;color:var(--mute);max-width:76ch}
 .pick-n a{font-weight:700;color:var(--amber-t)}
 .pick-info{padding:clamp(16px,1.8vw,24px);border-radius:var(--r-m);background:var(--bg)}
 .pick-name{font-weight:800;font-size:clamp(1.625rem,1rem + 1.4vw,2.25rem);letter-spacing:-.03em;line-height:1.1}
@@ -204,13 +204,13 @@ button.lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;text-
 .sec-b+.sec-b{margin-top:var(--gap)}
 .sec-h{max-width:880px;padding:0 4px;margin-bottom:22px}
 .sec-hx{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;max-width:none}
-.sec-i{margin-top:8px;color:var(--mute)}
+.sec-i{margin-top:8px;color:var(--mute);max-width:72ch}
 .box>.sec-h{padding:0}
 .box h2{font-size:clamp(1.4375rem,1rem + 1.2vw,2.125rem)}
 .box-2{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:12px clamp(20px,3.4vw,48px);align-items:start}
 .box-2>.sec-h{margin:0;position:sticky;top:104px}
 .more{margin-top:14px;padding:0 4px}
-.note{margin-top:14px;padding:0 4px;font-size:.8125rem;color:var(--mute);max-width:90ch}
+.note{margin-top:14px;padding:0 4px;font-size:.875rem;line-height:1.5;color:var(--mute);max-width:76ch}
 .box .note{padding:0}
 .grid{display:grid;gap:var(--gap)}
 .g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -229,15 +229,15 @@ button.lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;text-
 .pc-b{display:flex;flex-direction:column;flex:1;padding:14px 4px 4px;min-width:0}
 .pc-a+.pc-b{padding-top:14px}
 .pc-t{font-size:clamp(.875rem,.75rem + .55vw,1.125rem);line-height:1.2}
-.pc-s{margin-top:4px;font-size:.875rem;color:var(--mute);line-height:1.4}
+.pc-s{margin-top:4px;font-size:.9375rem;color:var(--mute);line-height:1.4}
 .pc-f{margin-top:auto;padding-top:14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.pc-p{font-size:.8125rem;font-weight:700;color:var(--amber-t)}
+.pc-p{font-size:.875rem;font-weight:700;color:var(--amber-t)}
 .pc-f .ic{width:18px;height:18px;stroke-width:2;transition:transform .2s}
 .pc:hover .pc-f .ic,.fc-l:hover .pc-f .ic,.prc:hover .pc-f .ic{transform:translateX(4px)}
 
 /* Карточки преимуществ */
 .fc{display:flex;flex-direction:column;gap:6px;padding:clamp(16px,1.8vw,24px);background:var(--card);border-radius:var(--r);box-shadow:var(--sh);min-width:0}
-.fc p{color:var(--mute);font-size:.875rem;line-height:1.5}
+.fc p{color:var(--mute);font-size:.9375rem;line-height:1.5}
 .fc-i{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-s);background:var(--amber-s);color:var(--amber-t);margin-bottom:8px;flex:none}
 .fc-i .ic{width:22px;height:22px;stroke-width:1.9}
 .fc-l{text-decoration:none;transition:transform .2s,box-shadow .2s}
@@ -272,7 +272,7 @@ button.lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;text-
 .prc-a{display:flex;align-items:center;justify-content:center;height:clamp(120px,13vw,170px);border-radius:var(--r-s);background:var(--bg);margin-bottom:16px}
 .prc-a .win{height:84%;width:auto}
 .prc h3{font-size:clamp(.9375rem,.8rem + .5vw,1.125rem)}
-.prc-s{font-size:.8125rem;color:var(--mute);margin-top:2px;min-height:2.6em;line-height:1.3}
+.prc-s{font-size:.875rem;color:var(--mute);margin-top:2px;min-height:2.6em;line-height:1.3}
 .prc-p{font-size:clamp(1.375rem,1rem + 1.1vw,1.875rem);font-weight:800;letter-spacing:-.03em;margin-top:10px;white-space:nowrap}
 
 /* Этапы */
@@ -280,7 +280,7 @@ button.lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;text-
 .steps-5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .st{display:flex;flex-direction:column;gap:6px;min-width:0}
 .st h3{margin-top:10px}
-.st p{font-size:.875rem;color:var(--mute)}
+.st p{font-size:.9375rem;color:var(--mute)}
 .st-n{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--r-xs);background:var(--ink);color:#fff;font-weight:800;flex:none}
 
 /* Характеристики и таблицы */
@@ -295,7 +295,7 @@ thead th{background:var(--bg);color:var(--mute);font-weight:700;font-size:.8125r
 tbody th{font-weight:700}
 tbody td{color:var(--ink2)}
 tbody tr:last-child>*{border-bottom:0}
-td a,th a{text-decoration:underline;text-decoration-color:var(--amber);text-decoration-thickness:2px;text-underline-offset:3px;font-weight:700;color:var(--ink)}
+td a,th a{padding:12px 0;text-decoration:underline;text-decoration-color:var(--amber);text-decoration-thickness:2px;text-underline-offset:3px;font-weight:700;color:var(--ink)}
 
 /* Текст */
 .prose{max-width:760px;font-size:1.0625rem;line-height:1.6}
@@ -347,7 +347,7 @@ td a,th a{text-decoration:underline;text-decoration-color:var(--amber);text-deco
 
 /* Формы */
 .lf{display:flex;flex-direction:column;gap:14px}
-.fld{display:flex;flex-direction:column;gap:6px;font-size:.8125rem;font-weight:600;color:var(--mute);min-width:0}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:.875rem;font-weight:600;color:var(--mute);min-width:0}
 .fld i{font-style:normal;font-weight:500}
 .fld input,.fld select{min-height:52px;padding:10px 16px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--card);font-size:1rem;font-weight:500;color:var(--ink);width:100%;transition:border-color .15s,box-shadow .15s}
 .fld input:focus,.fld select:focus{outline:0;border-color:var(--amber);box-shadow:0 0 0 3px rgba(255,122,26,.35)}
@@ -410,7 +410,7 @@ td a,th a{text-decoration:underline;text-decoration-color:var(--amber);text-deco
 .sys{display:flex;flex-direction:column;gap:2px;padding:14px 16px;background:var(--card);border-radius:var(--r-m);box-shadow:var(--sh);text-decoration:none;transition:transform .2s,box-shadow .2s;min-width:0}
 .sys:hover{transform:translateY(-2px);box-shadow:var(--sh-l)}
 .sys b{font-weight:800;font-size:1.125rem;letter-spacing:-.02em}
-.sys span{font-size:.8125rem;color:var(--mute);line-height:1.35}
+.sys span{font-size:.875rem;color:var(--mute);line-height:1.35}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:var(--r-xs);background:var(--card);box-shadow:var(--sh);text-decoration:none;font-weight:700;font-size:.9375rem;transition:background-color .15s}
 .chip:hover{background:var(--amber)}
@@ -421,7 +421,7 @@ td a,th a{text-decoration:underline;text-decoration-color:var(--amber);text-deco
 .cta p{color:var(--dark-t);margin-top:8px;max-width:56ch}
 
 /* Окно заявки */
-.dlg{border:0;border-radius:var(--r);padding:clamp(22px,4vw,36px);width:min(520px,calc(100vw - 24px));box-shadow:var(--sh-l);color:var(--ink);background:var(--card)}
+.dlg{border:0;border-radius:var(--r);padding:clamp(22px,4vw,36px);width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-shadow:var(--sh-l);color:var(--ink);background:var(--card)}
 .dlg::backdrop{background:rgba(26,29,33,.55);backdrop-filter:blur(3px)}
 .dlg-h{font-size:1.625rem;font-weight:800;letter-spacing:-.03em;line-height:1.15;padding-right:44px}
 .dlg-p{color:var(--mute);margin:10px 0 20px}
@@ -567,8 +567,6 @@ td a,th a{text-decoration:underline;text-decoration-color:var(--amber);text-deco
 }
 @media (max-width:560px){
   .g-3,.g-2{grid-template-columns:minmax(0,1fr)}
-  .g-4{gap:10px}
-  .sec-k .g-3,.sec-rel .g-3{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .syss{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .btns .btn{width:100%}
   .trust li{flex-direction:column;align-items:flex-start;gap:10px}
@@ -576,7 +574,6 @@ td a,th a{text-decoration:underline;text-decoration-color:var(--amber);text-deco
   .facts li:last-child:nth-child(odd){grid-column:1/-1}
   .sp{display:block;padding:12px 0}.sp dt{font-size:.8125rem;margin-bottom:2px}.sp dd{text-align:left}
   .pick-info dl>div{display:block}.pick-info dd{text-align:left;margin-top:2px}
-  .pc-s{font-size:.8125rem}
   .prose{font-size:1rem}
   .prc-s{min-height:3.9em}
 }
@@ -586,6 +583,85 @@ td a,th a{text-decoration:underline;text-decoration-color:var(--amber);text-deco
   .ct-g{grid-template-columns:repeat(2,minmax(0,1fr))}
   .row2{grid-template-columns:minmax(0,1fr)}
   .logo-t{font-size:1.0625rem}
+}
+/* ── Большие мониторы: шире колонка и крупнее весь текст, чтобы сайт не терялся в полях ── */
+@media (min-width:1760px){html{font-size:106.25%}.wrap{max-width:1560px}}
+@media (min-width:2400px){html{font-size:118.75%}.wrap{max-width:1760px}}
+/* ── Планшет: карточки разделов и статей в три колонки, без одинокой третьей ── */
+@media (min-width:700px) and (max-width:980px){.sec-rel .g-3,.g-3:has(>.pc){grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* ── Нажатия пальцем: строки ссылок не ниже 44 px ── */
+@media (pointer:coarse),(max-width:1200px){
+  .ft-c a{display:flex;align-items:center;min-height:44px;padding:4px 0}
+  .ft-bot a,.bc a,.smap a,.ft-ct a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+  .ft-ct{line-height:1.5}
+  .bc li{min-height:44px}
+  .smap ul{gap:0}
+  .smap>ul>li>ul>li{margin-bottom:8px}
+  /* строчная ссылка: поля по вертикали увеличивают зону нажатия и не сдвигают строки, знак после ссылки не уезжает на новую строку */
+  .lf-n a,.pick-n a{padding:12px 0}
+}
+@media (max-width:760px){
+  /* хлебные крошки одной строкой: длинное название текущей страницы обрезается */
+  .bc{align-self:stretch;min-width:0;max-width:100%}
+  .bc ol{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .bc ol::-webkit-scrollbar{display:none}
+  .bc li{flex:none;white-space:nowrap}
+  .bc li:last-child{flex:0 1 auto;min-width:72px}
+  .bc [aria-current]{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  /* подвал: разделы ссылок раскрываются по нажатию (класс ft-acc ставит main.js, без скрипта всё раскрыто) */
+  .ft-top{gap:22px}
+  .ft-acc .ft-g{grid-template-columns:minmax(0,1fr);gap:0;border-top:1px solid var(--line2)}
+  .ft-acc .ft-c{border-bottom:1px solid var(--line2)}
+  .ft-acc .ft-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin:0;font-size:1rem;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .ft-acc .ft-h::after{content:"";flex:none;width:9px;height:9px;margin:0 8px 5px 0;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+  .ft-acc .ft-c.open .ft-h::after{transform:rotate(225deg);margin-bottom:-5px}
+  .ft-acc .ft-c ul{display:none}
+  .ft-acc .ft-c.open ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;padding-bottom:12px}
+  .ft-bot{flex-direction:column;gap:4px}
+}
+@media (max-width:700px){
+  /* таблицы: каждая строка становится карточкой «подпись — значение», цены не уезжают за экран */
+  .tw{overflow:visible;border:0;border-radius:0}
+  .tw table,.tw tbody th{display:block}
+  .tw table{min-width:0;font-size:1rem}
+  .tw thead{display:none}
+  .tw tbody{display:grid;gap:10px}
+  .tw tr{display:block;padding:8px 16px;border-radius:var(--r-s);background:var(--bg)}
+  .tw tbody th{padding:8px 0;border:0;font-size:1.0625rem;font-weight:800;line-height:1.3}
+  /* ячейка = таблица из двух колонок: подпись (::before) и значение. Не grid: в значении бывают ссылки через запятую, grid разложил бы их по клеткам */
+  .tw td{display:table;table-layout:fixed;width:100%;padding:10px 0;border:0;border-top:1px solid var(--line2);font-weight:600;color:var(--ink);line-height:1.4}
+  .tw td::before{content:attr(data-l);display:table-cell;width:42%;padding-right:12px;font-size:.875rem;font-weight:500;color:var(--mute)}
+  .tw td[data-l=""]{display:block}
+  .tw td[data-l=""]::before{display:none}
+  .tw td:empty{display:none}
+  .sec-b>.wrap>.tw tr,.wrap>.tw tr{background:var(--card);box-shadow:var(--sh)}
+}
+@media (max-width:560px){
+  /* сетки: текстовые карточки в одну колонку, в две остаются только карточки цен */
+  .g-4{grid-template-columns:minmax(0,1fr);gap:10px}
+  .g-4:has(>.prc){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ct-g{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* карточки страниц строкой: картинка слева, текст справа и крупнее */
+  .grid:has(>.pc){grid-template-columns:minmax(0,1fr);gap:10px}
+  .grid:has(>.pc)>.pc{flex-direction:row;align-items:flex-start;gap:14px;padding:10px}
+  .grid:has(>.pc)>.pc>.pc-a{flex:none;width:96px;height:96px;aspect-ratio:auto;border-radius:var(--r-xs)}
+  .grid:has(>.pc)>.pc>.pc-b{align-self:stretch;padding:2px 2px 0 0}
+  .grid:has(>.pc)>.pc .pc-f{padding-top:8px}
+  .grid:has(>.pc)>.pc .pc-i .ic{width:40px;height:40px}
+  .pc-t{font-size:1.0625rem}
+  .pc-s{font-size:.9375rem}
+  /* длинные списки (блог, разделы с десятками страниц): короче карточка, вместо строки «Подробнее» стрелка справа */
+  .grid:has(>.pc:nth-child(13))>.pc{position:relative;padding-right:34px}
+  .grid:has(>.pc:nth-child(13))>.pc>.pc-a{width:80px;height:80px}
+  .grid:has(>.pc:nth-child(13))>.pc .pc-s{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .grid:has(>.pc:nth-child(13))>.pc .pc-f{display:none}
+  .grid:has(>.pc:nth-child(13))>.pc::after{content:"";position:absolute;right:16px;top:50%;width:9px;height:9px;margin-top:-5px;border:solid var(--ink);border-width:2px 2px 0 0;transform:rotate(45deg)}
+  /* карточки с иконкой: иконка слева, текст во всю ширину */
+  .fc:not(.fc-r){display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 14px;align-items:start}
+  .fc:not(.fc-r)>.fc-i{grid-row:1/span 4;margin:0}
+  .fc:not(.fc-r)>:not(.fc-i){grid-column:2}
+  .fc:not(.fc-r)>h3{align-self:center;min-height:44px;display:flex;align-items:center}
+  .fc .pc-f{padding-top:6px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}

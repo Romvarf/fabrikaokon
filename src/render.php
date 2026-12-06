@@ -265,7 +265,9 @@ function render_block(array $b, array $p): string
             $h = '<div class="tw"><table><thead><tr>';
             foreach ($b[2] as $th) $h .= '<th scope="col">' . tpl($th) . '</th>';
             $h .= '</tr></thead><tbody>';
-            foreach ($b[3] as $row) { $h .= '<tr>'; foreach ($row as $i => $td) $h .= ($i === 0 ? '<th scope="row">' : '<td>') . tpl((string)$td) . ($i === 0 ? '</th>' : '</td>'); $h .= '</tr>'; }
+            // data-l: подпись столбца. На телефоне строка таблицы становится карточкой «подпись — значение» (main.css).
+            $lab = array_map(fn($th) => trim(strip_tags(tpl((string)$th))), array_values($b[2]));
+            foreach ($b[3] as $row) { $h .= '<tr>'; foreach (array_values($row) as $i => $td) $h .= ($i === 0 ? '<th scope="row">' : '<td data-l="' . e($lab[$i] ?? '') . '">') . tpl((string)$td) . ($i === 0 ? '</th>' : '</td>'); $h .= '</tr>'; }
             $h .= '</tbody></table></div>';
             if (!empty($b[4])) $h .= '<p class="note">' . tpl($b[4]) . '</p>';
             return sec($b[1], $h, 'sec-t');
