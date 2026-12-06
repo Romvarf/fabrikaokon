@@ -54,6 +54,8 @@
       else if (dlg) { d.getElementById('zayavka') && d.getElementById('zayavka').scrollIntoView(); }
       return;
     }
+    var fh = t.closest('.ft-acc .ft-h');
+    if (fh) { ftToggle(fh); return; }
     var again = t.closest('[data-again]');
     if (again) { var af = again.closest('form'); leadAgain(af); af.elements.name.focus(); return; }
     if (t.closest('[data-close]')) { var dl = t.closest('dialog'); if (dl) dl.close(); return; }
@@ -63,7 +65,24 @@
     }
   }, true);
 
-  d.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeNav(); });
+  d.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeNav();
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.ft-acc .ft-h')) { e.preventDefault(); ftToggle(e.target); }
+  });
+
+  // ── Подвал на телефоне: разделы ссылок раскрываются по нажатию. Без скрипта все ссылки видны ──
+  var mqFt = window.matchMedia ? window.matchMedia('(max-width:760px)') : null;
+  function ftAcc() {
+    var ft = d.querySelector('.ftr'), on = !!(mqFt && mqFt.matches);
+    if (!ft) return;
+    ft.classList.toggle('ft-acc', on);
+    [].forEach.call(ft.querySelectorAll('.ft-h'), function (h) {
+      if (on) { h.setAttribute('role', 'button'); h.setAttribute('tabindex', '0'); h.setAttribute('aria-expanded', h.parentNode.classList.contains('open') ? 'true' : 'false'); }
+      else { h.removeAttribute('role'); h.removeAttribute('tabindex'); h.removeAttribute('aria-expanded'); }
+    });
+  }
+  function ftToggle(h) { h.setAttribute('aria-expanded', h.parentNode.classList.toggle('open') ? 'true' : 'false'); }
+  if (mqFt) { if (mqFt.addEventListener) mqFt.addEventListener('change', ftAcc); else if (mqFt.addListener) mqFt.addListener(ftAcc); }
 
   // ── Телефон: «+7 (» стоит перед полем, в самом поле только 10 цифр номера ──
   // Номер целиком (вставка, автозаполнение из контактов: «+7 701 …», «8 701 …», «7701…») теряет код страны,
@@ -230,6 +249,6 @@
       : 'Профиль ' + S[0] + ', от ' + nb(S[1]) + ' ₸ за м²';
   }
 
-  window.FO_init = function () { var c = d.querySelector('[data-calc]'); if (c) calc(c); pick(); t0 = Date.now(); };
+  window.FO_init = function () { var c = d.querySelector('[data-calc]'); if (c) calc(c); pick(); ftAcc(); t0 = Date.now(); };
   if (d.readyState !== 'loading') window.FO_init(); else d.addEventListener('DOMContentLoaded', window.FO_init);
 })();
