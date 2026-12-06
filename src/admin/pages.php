@@ -179,11 +179,78 @@ function adm_fields_diff(array $f, array $base, string $orig): array
 }
 
 /** Раздел сайта, к которому относится страница (для фильтра в списке). */
-function adm_section(string $path): string
+/**
+ * Дерево сайта: главная, разделы первого уровня, вложенные страницы.
+ * Возвращает order (адреса в порядке обхода, первая — главная), par, kids, depth и total (сколько страниц вложено).
+ * Снятые с публикации страницы остаются на своём месте. Разделы идут в том порядке, в каком стоят в меню сайта.
+ */
+function adm_tree(): array
 {
-    if ($path === '/') return 'Главная';
-    $tr = trail($path);
-    return isset($tr[1]) ? (string)$tr[1]['n'] : 'Служебные';
+    global $FO;
+    static $t = null;
+    if ($t !== null) return $t;
+    $pages = $FO['pages'];
+    $par = [];
+    foreach ($FO['raw'] as $path => $p) {
+        $path = (string)$path;
+        if ($path === '/') continue;
+        if (isset($pages[$path])) $up = $pages[$path]['parent'] ?? null;
+        else { $want = $p['parent'] ?? null; $up = (is_string($want) && isset($pages[$want])) ? $want : fo_guess_parent($path, $pages, $FO['moved']); }
+        $par[$path] = (is_string($up) && $up !== $path && isset($FO['raw'][$up])) ? $up : '/';
+    }
+    $kids = [];
+    foreach ($par as $path => $up) $kids[$up][] = $path;
+    // первый уровень: сначала разделы из меню сайта в его порядке, потом остальные разделы, потом одиночные и служебные страницы
+    $rank = [];
+    foreach ((array)cfg('menu', []) as $m) {
+        if (!is_array($m)) continue;
+        $hrefs = [(string)($m[1] ?? '')];
+        foreach ((array)($m[2] ?? []) as $sub) if (is_array($sub)) $hrefs[] = (string)($sub[1] ?? '');
+        foreach ($hrefs as $href) $rank[$href] ??= count($rank);
+    }
+    $top = $kids['/'] ?? [];
+    $pos = array_flip($top);
+    $grp = fn(string $a): int => isset($rank[$a]) ? 0 : (!empty($pages[$a]['file']) ? 3 : (isset($kids[$a]) ? 1 : 2));
+    usort($top, fn($a, $b) => [$grp($a), $rank[$a] ?? $pos[$a]] <=> [$grp($b), $rank[$b] ?? $pos[$b]]);
+    if ($top) $kids['/'] = $top;
+    $order = ['/']; $depth = ['/' => 0]; $total = []; $seen = ['/' => 1];
+    $walk = function (string $path, int $d) use (&$walk, &$order, &$depth, &$total, &$seen, &$kids): int {
+        $n = 0;
+        foreach ($kids[$path] ?? [] as $k) {
+            if (isset($seen[$k])) continue;
+            $seen[$k] = 1; $order[] = $k; $depth[$k] = $d + 1;
+            $n += 1 + $walk($k, $d + 1);
+        }
+        return $total[$path] = $n;
+    };
+    $walk('/', 0);
+    foreach ($par as $path => $up) {                    // страницы, у которых родители замкнулись в кольцо, показываем на первом уровне
+        if (isset($seen[$path])) continue;
+        $par[$path] = '/'; $kids['/'][] = $path;
+        $seen[$path] = 1; $order[] = $path; $depth[$path] = 1;
+        $total['/'] += 1 + $walk($path, 1);
+    }
+    return $t = compact('order', 'par', 'kids', 'depth', 'total');
+}
+
+/** Цепочка родителей страницы от главной: [[адрес, название], …], сама страница в неё не входит. */
+function adm_chain(string $path): array
+{
+    global $FO;
+    $t = adm_tree();
+    $out = [];
+    for ($up = $t['par'][$path] ?? null, $i = 0; $up !== null && $i < 12; $up = $t['par'][$up] ?? null, $i++) {
+        $p = $FO['pages'][$up] ?? $FO['raw'][$up] ?? [];
+        array_unshift($out, [$up, $up === '/' ? 'Главная' : (string)($p['n'] ?? $p['h1'] ?? $up)]);
+    }
+    return $out;
+}
+
+/** Раздел первого уровня, в котором лежит страница (его адрес), для главной — пустая строка. */
+function adm_top(string $path): string
+{
+    $c = adm_chain($path);
+    return $path === '/' ? '' : ($c[1][0] ?? $path);
 }
 
 /** Списки для полей выбора в редакторе: значки, рисунки, фото, страницы, цены, подстановки. */
@@ -236,7 +303,7 @@ function adm_page_data(string $path): ?array
         'auto' => [
             'n' => fo_auto_name($h1, (string)cfg('city')), 't' => fo_auto_title($h1, $kind, (string)cfg('brand')),
             'd' => strip_tags((string)($raw['lead'] ?? '')), 'sum' => fo_auto_sum((string)($raw['lead'] ?? '')),
-            'art' => (string)(fo_default_art($path, $raw) ?? ''), 'parent' => (string)($eff['parent'] ?? '/'),
+            'art' => (string)(fo_default_art($path, $raw) ?? ''), 'parent' => (string)($eff['parent'] ?? adm_tree()['par'][$path] ?? '/'),
             'kind' => $kind,
         ],
         'sem' => $sem ? ['key' => $sem['key'] ?? '', 'keys' => array_slice((array)($sem['keys'] ?? []), 0, 12), 'prio' => $sem['prio'] ?? '', 'h1' => $sem['h1'] ?? ''] : null,
@@ -496,27 +563,34 @@ function adm_p_pages(): never
 {
     global $FO;
     $ovs = store_read('pages');
+    $t = adm_tree();
     $rows = []; $secs = [];
-    foreach ($FO['raw'] as $path => $p) {
+    foreach ($t['order'] as $path) {
+        $p = $FO['raw'][$path];
         $orig = (string)($p['from'] ?? $path);
         $eff = $FO['pages'][$path] ?? null;
-        $sec = $eff ? adm_section($path) : 'Сняты с публикации';
-        $secs[$sec] = ($secs[$sec] ?? 0) + 1;
         $fl = '';
         if (isset($ovs[$orig])) $fl .= isset($FO['base'][$orig]) ? 'e' : 'n';
         if (!$eff) $fl .= 'h';
         if (!empty($p['noindex'])) $fl .= 'x';
-        $rows[] = [$path, (string)($eff['n'] ?? $p['n'] ?? $p['h1'] ?? $path), (string)($eff['h1'] ?? $p['h1'] ?? ''), $sec, $fl, (string)($eff['prio'] ?? '')];
+        if (!empty($p['file'])) $fl .= 's';
+        $name = $path === '/' ? 'Главная страница' : (string)($eff['n'] ?? $p['n'] ?? $p['h1'] ?? $path);
+        $top = adm_top($path);
+        // [адрес, название, H1, раздел первого уровня, пометки, приоритет, родитель, уровень, вложенных страниц]
+        $rows[] = [$path, $name, (string)($eff['h1'] ?? $p['h1'] ?? ''), $top, $fl, (string)($eff['prio'] ?? ''), (string)($t['par'][$path] ?? ''), (int)$t['depth'][$path], (int)($t['total'][$path] ?? 0)];
+        if ($top === $path && !empty($t['kids'][$path])) $secs[$path] = [$name, (int)$t['total'][$path]];
     }
-    $opts = '<option value="">Все разделы</option>';
-    foreach ($secs as $s => $n) $opts .= '<option value="' . e($s) . '">' . e($s) . ' (' . $n . ')</option>';
+    $opts = '<option value="">Весь сайт</option>';
+    foreach ($secs as $path => [$name, $n]) $opts .= '<option value="' . e($path) . '">' . e($name) . ' (' . $n . ')</option>';
     $f = (string)($_GET['f'] ?? '');
-    $body = adm_head('Страницы', adm_plural(count($rows), 'страница', 'страницы', 'страниц') . '. Нажмите на страницу, чтобы изменить текст, блоки и SEO.',
+    $sec = (string)($_GET['s'] ?? '');
+    $body = adm_head('Страницы', 'Структура сайта: сверху главная, под ней разделы, в разделах вложенные страницы. Нажмите на раздел, чтобы раскрыть его, на страницу — чтобы изменить. Карандаш открывает страницу самого раздела.',
             '<a class="btn btn-a" href="' . e(adm_url('page', ['new' => 1])) . '">' . adm_icon('plus') . '<span>Новая страница</span></a>')
         . '<div class="card flt"><label class="srch">' . adm_icon('search') . '<input type="search" id="pg-q" placeholder="Название, заголовок или адрес" autocomplete="off" aria-label="Поиск страницы"></label>'
-        . '<select id="pg-s" aria-label="Раздел">' . $opts . '</select>'
+        . '<select id="pg-s" aria-label="Раздел" data-v="' . e($sec) . '">' . $opts . '</select>'
         . '<select id="pg-f" aria-label="Состояние"><option value="">Все</option><option value="e"' . ($f === 'edited' ? ' selected' : '') . '>Изменённые в админке</option><option value="n">Созданные в админке</option><option value="h">Сняты с публикации</option><option value="x">Закрыты от поиска</option></select></div>'
-        . '<div class="card"><p class="cnt" id="pg-n"></p><div class="rows" id="pg-l"></div><button class="btn btn-o btn-w" type="button" id="pg-m" hidden>Показать ещё</button></div>'
+        . '<div class="card"><div class="tr-h"><p class="cnt" id="pg-n"></p><button class="btn btn-o btn-s" type="button" id="pg-x" hidden></button></div>'
+        . '<div class="tree" id="pg-l" data-at="' . e((string)($_GET['at'] ?? '')) . '"></div><button class="btn btn-o btn-w" type="button" id="pg-m" hidden>Показать ещё</button></div>'
         . adm_data('pages-data', ['rows' => $rows]);
     adm_layout('Страницы', $body, 'pages');
 }
@@ -556,11 +630,32 @@ function adm_p_page(): never
             . adm_btn('Сменить адрес', 'btn-o', 'turn') . '</form>'
         : '';
 
-    $body = '<div class="hd"><div><p class="crumb"><a href="' . e(adm_url('pages')) . '">Страницы</a></p><h1>' . e($name) . '</h1>'
+    // место страницы в структуре: цепочка родителей в шапке, родитель и вложенные страницы на вкладке «Адрес и история»
+    $tree = adm_tree();
+    $chain = adm_chain($path);
+    $crumb = '<a href="' . e(adm_url('pages')) . '">Страницы</a>';
+    foreach ($chain as [$cp, $cn]) $crumb .= '<i aria-hidden="true">›</i><a href="' . e(adm_url('page', ['path' => $cp])) . '">' . e($cn) . '</a>';
+    $kidRows = '';
+    $kidList = $tree['kids'][$path] ?? [];
+    foreach (array_slice($kidList, 0, 40) as $kp) {
+        $kpg = $FO['pages'][$kp] ?? $FO['raw'][$kp];
+        $kidRows .= '<a class="row row-s" href="' . e(adm_url('page', ['path' => $kp])) . '"><span class="row-t"><b>' . e((string)($kpg['n'] ?? $kpg['h1'] ?? $kp)) . '</b><small class="mono">' . e($kp) . '</small></span>' . adm_icon('arrow', 'row-a') . '</a>';
+    }
+    $top = adm_top($path);
+    $where = $path === '/' ? 'Это главная страница, вершина структуры. Под ней ' . adm_plural(count($kidList), 'раздел', 'раздела', 'разделов') . ' первого уровня, всего на сайте ' . adm_plural((int)$tree['total']['/'] + 1, 'страница', 'страницы', 'страниц') . '.'
+        : implode(' › ', array_map(fn($c) => e($c[1]), $chain)) . ' › <b>' . e($name) . '</b>';
+    $struct = '<section class="card"><h2>Место в структуре сайта</h2><p class="sub">' . $where . '</p>'
+        . ($path !== '/' ? '<p class="sub">Уровень вложенности: ' . (int)$tree['depth'][$path] . '. Родительская страница меняется на вкладке «Параметры», в блоке «Место на сайте».</p>' : '')
+        . ($kidRows !== '' ? '<h3 class="h3">' . ($path === '/' ? 'Разделы первого уровня' : 'Вложенные страницы') . ' · ' . count($kidList) . '</h3><div class="rows">' . $kidRows . '</div>' : ($path !== '/' ? '<p class="sub">Вложенных страниц нет.</p>' : ''))
+        . (count($kidList) > 40 ? '<p class="sub mt">Показаны первые 40.</p>' : '')
+        . '<p class="mt"><a class="btn btn-o btn-s" href="' . e(adm_url('pages', ($top !== '' && !empty($tree['kids'][$top]) ? ['s' => $top] : []) + ['at' => $path])) . '">' . adm_icon('list') . '<span>Показать в структуре сайта</span></a></p></section>';
+
+    $body = '<div class="hd"><div><p class="crumb">' . $crumb . '</p><h1>' . e($name) . '</h1>'
         . '<p class="sub"><a class="mono" href="' . e($path) . '" target="_blank" rel="noopener">' . e($path) . '</a> ' . $state . '</p></div></div>'
         . '<nav class="tabs-h" id="ed-tabs" role="tablist"><button class="tab is-cur" type="button" data-tab="content" role="tab">Содержание</button><button class="tab" type="button" data-tab="seo" role="tab">SEO</button><button class="tab" type="button" data-tab="opts" role="tab">Параметры</button><button class="tab" type="button" data-tab="more" role="tab">Адрес и история</button></nav>'
         . '<div id="ed" class="ed"><p class="load">Загружаю редактор…</p></div>'
         . '<div id="ed-more" class="ed" hidden>'
+        . $struct
         . ($move !== '' ? '<section class="card"><h2>Адрес страницы</h2><p class="sub">Сейчас: <b class="mono">' . e($path) . '</b>' . ($d['orig'] !== $path ? ' (раньше: ' . e($d['orig']) . ')' : '') . '</p>' . $move . '</section>' : '')
         . ($side !== '' ? '<section class="card"><h2>Публикация</h2><div class="stack">' . $side . '</div></section>' : '')
         . '<section class="card"><h2>История правок</h2>' . ($hist !== '' ? '<ul class="log log-b">' . $hist . '</ul>' : '<p class="sub">Правок пока не было.</p>') . '</section></div>'

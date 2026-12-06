@@ -32,6 +32,9 @@
     list: '<path d="M9 7h11M9 12h11M9 17h11"/><circle cx="4.5" cy="7" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="17" r="1"/>',
     image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 17 5-4.5 4 3.500 3-2.500 4.500 3.500"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    home: '<path d="M4 11.5 12 4l8 7.5V19a1 1 0 0 1-1 1h-4.5v-5.500h-5V20H5a1 1 0 0 1-1-1z"/>', chev: '<path d="m9 6 6 6-6 6"/>',
+    page: '<path d="M7 3h8l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v4h4"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/>',
   };
   const ic = name => { const s = h('span', { html: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>' }); return s.firstChild; };
   const ib = (name, label, fn, dis) => h('button', { class: 'ib', type: 'button', 'aria-label': label, title: label, disabled: dis, onclick: e => { e.preventDefault(); e.stopPropagation(); fn(e); } }, ic(name));
@@ -445,7 +448,7 @@
           fSelect(F, 'price', 'Цена «от» на карточке', [['', 'Не показывать']].concat(Object.keys(L.prices).map(key => [key, L.prices[key]])), { hint: 'Цены меняются в «Настройки → Цены и сроки».' })),
         group('Место на сайте', 'Тип, родительский раздел, дата', false,
           fSelect(F, 'kind', 'Тип страницы', [['', 'Автоматически: ' + (L.kinds[A.kind] || A.kind)]].concat(Object.keys(L.kinds).map(key => [key, L.kinds[key]])), { hint: 'От типа зависит разметка для поисковиков.' }),
-          fPage(F, 'parent', 'Родительская страница', { ph: A.parent, hint: 'Определяет «хлебные крошки». Пусто — по адресу страницы.' }),
+          fPage(F, 'parent', 'Родительская страница', { ph: A.parent, hint: 'Определяет место страницы в структуре сайта и «хлебные крошки». Пусто — по адресу страницы.' }),
           fText(F, 'date', 'Дата статьи', { type: 'date' }),
           fText(F, 'chip', 'Название на плитке городов', { hint: 'Только для страниц городов.' }),
           fText(F, 'area', 'Район обслуживания для разметки', { hint: 'Только для страниц городов.' }),
@@ -483,31 +486,99 @@
 
   // ───────────────────────── Список страниц ─────────────────────────
 
+  // Страницы: дерево сайта (главная → разделы → вложенные страницы), при поиске и отборе — обычный список с цепочкой родителей.
+  // Строка данных: [адрес, название, H1, раздел первого уровня, пометки, приоритет, родитель, уровень, вложенных страниц]
   function pageList(P) {
-    const q = $('#pg-q'), s = $('#pg-s'), f = $('#pg-f'), list = $('#pg-l'), more = $('#pg-m'), cnt = $('#pg-n');
-    const TAGS = { e: ['Изменена', 'tag-a'], n: ['Создана в админке', ''], h: ['Снята с публикации', 'tag-w'], x: ['Закрыта от поиска', ''] };
+    const q = $('#pg-q'), s = $('#pg-s'), f = $('#pg-f'), list = $('#pg-l'), more = $('#pg-m'), cnt = $('#pg-n'), all = $('#pg-x');
+    const TAGS = { e: ['Изменена', 'tag-a'], n: ['Создана в админке', ''], h: ['Снята с публикации', 'tag-w'], x: ['Закрыта от поиска', ''], s: ['Служебная', ''] };
+    const by = new Map(P.rows.map(r => [r[0], r])), kids = new Map();
+    P.rows.forEach(r => { if (r[0] === '/') return; if (!kids.has(r[6])) kids.set(r[6], []); kids.get(r[6]).push(r); });
+    const secs = P.rows.filter(r => r[0] !== '/' && kids.has(r[0]));
+    const KEY = 'fo-tree';
+    let open;
+    try { open = new Set(JSON.parse(sessionStorage.getItem(KEY) || '[]')); } catch (e) { open = new Set(); }
+    const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify([...open])); } catch (e) { /* без памяти тоже работает */ } };
+    if (s.dataset.v && by.has(s.dataset.v)) s.value = s.dataset.v;
     let shown = 60;
+    const href = r => '/admin/?p=page&path=' + encodeURIComponent(r[0]);
+    const tags = r => (r[4] || r[5]) ? h('span', { class: 'row-tags' }, [...r[4]].map(c => h('span', { class: 'tag ' + TAGS[c][1] }, TAGS[c][0])), r[5] ? h('span', { class: 'tag' }, r[5]) : null) : null;
+    const chain = r => { const out = []; let p = r[6], g = 0; while (p && by.has(p) && g++ < 12) { out.unshift(p === '/' ? 'Главная' : by.get(p)[1]); p = by.get(p)[6]; } return out; };
+    const arrow = () => { const a = ic('arrow'); a.classList.add('row-a'); return a; };
+    const pages = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'страница' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'страницы' : 'страниц');
+    const syncAll = () => { const on = secs.length > 0 && secs.every(r => open.has(r[0])); all.textContent = on ? 'Свернуть всё' : 'Развернуть всё'; all.dataset.on = on ? '1' : ''; };
+
+    // Узел дерева. Раздел раскрывается нажатием на строку, карандаш открывает страницу самого раздела; страница без вложенных открывается сразу.
+    const node = (r, force) => {
+      const ks = kids.get(r[0]) || [], home = r[0] === '/', has = ks.length > 0 && !home;
+      const wrap = h('div', { class: 'tn' + (home ? ' tn-home' : has ? ' tn-sec' : '') });
+      wrap.dataset.p = r[0];
+      // Адрес вложенной страницы: часть родителя на телефоне сворачивается в «…», вложенность и так видна по отступу.
+      const par = r[6] && r[6] !== '/' && r[0].startsWith(r[6]) ? r[6].slice(0, -1) : '';
+      const addr = par ? h('small', { class: 'mono', title: r[0] }, h('span', { class: 'tn-pp' }, par), h('span', { class: 'tn-pe', 'aria-hidden': 'true' }, '…'), r[0].slice(par.length)) : h('small', { class: 'mono' }, r[0]);
+      const text = h('span', { class: 'row-t' }, h('b', null, r[1]), addr, tags(r));
+      if (!has) {
+        wrap.append(h('a', { class: 'tn-r tn-a', href: href(r) }, h('span', { class: 'tn-i' }, ic(home ? 'home' : 'page')), text, arrow()));
+        if (home && ks.length) wrap.append(h('p', { class: 'tn-l' }, 'Разделы сайта'), h('div', { class: 'tn-k' }, ks.map(k => node(k, force))));
+        return wrap;
+      }
+      let box = null;
+      const btn = h('button', { class: 'tn-a tn-t', type: 'button' }, h('span', { class: 'tn-i' }, ic('chev')), text,
+        h('span', { class: 'tn-n', title: 'Вложенных страниц: ' + r[8] }, String(r[8])));
+      const set = on => {
+        if (on && !box) { box = h('div', { class: 'tn-k' }, ks.map(k => node(k, force))); wrap.append(box); }
+        if (!on && box) { box.remove(); box = null; }
+        btn.setAttribute('aria-expanded', String(on));
+        btn.title = on ? 'Свернуть раздел' : 'Показать вложенные страницы';
+        wrap.classList.toggle('is-open', on);
+      };
+      btn.addEventListener('click', () => { const on = !box; if (!force) { if (on) open.add(r[0]); else open.delete(r[0]); keep(); syncAll(); } set(on); });
+      wrap.append(h('div', { class: 'tn-r' }, btn, h('a', { class: 'ib tn-e', href: href(r), 'aria-label': 'Изменить страницу «' + r[1] + '»', title: 'Изменить страницу раздела' }, ic('edit'))));
+      set(force || open.has(r[0]));
+      return wrap;
+    };
+
     const draw = () => {
       const needle = q.value.trim().toLowerCase();
+      const flat = needle !== '' || f.value !== '';
+      list.className = flat ? 'rows' : 'tree';
+      if (!flat) {
+        more.hidden = true;
+        const sec = s.value && by.has(s.value) ? by.get(s.value) : null;
+        all.hidden = !!sec;
+        if (sec) {
+          cnt.textContent = 'Главная › ' + sec[1] + ': ' + pages(sec[8] + 1);
+          list.replaceChildren(node(sec, true));
+        } else {
+          cnt.textContent = 'Всего ' + pages(P.rows.length) + ': главная, ' + (kids.get('/') || []).length + ' на первом уровне, остальные вложены в разделы';
+          syncAll();
+          list.replaceChildren(node(by.get('/'), false));
+        }
+        return;
+      }
+      all.hidden = true;
       const rows = P.rows.filter(r => (!s.value || r[3] === s.value) && (!f.value || r[4].includes(f.value)) && (!needle || (r[0] + ' ' + r[1] + ' ' + r[2]).toLowerCase().includes(needle)));
-      cnt.textContent = 'Показано: ' + Math.min(shown, rows.length) + ' из ' + rows.length;
-      list.replaceChildren(...rows.slice(0, shown).map(r => h('a', { class: 'row', href: '/admin/?p=page&path=' + encodeURIComponent(r[0]) },
-        h('span', { class: 'row-t' }, h('b', null, r[1]), h('small', { class: 'mono' }, r[0]),
-          r[4] || r[5] ? h('span', { class: 'row-tags' }, [...r[4]].map(c => h('span', { class: 'tag ' + TAGS[c][1] }, TAGS[c][0])), r[5] ? h('span', { class: 'tag' }, r[5]) : null) : null),
-        (() => { const a = ic('arrow'); a.classList.add('row-a'); return a; })())));
-      if (!rows.length) list.append(h('p', { class: 'sub' }, 'Ничего не нашлось. Попробуйте другое слово или сбросьте фильтры.'));
+      cnt.textContent = 'Найдено: ' + rows.length + (rows.length > shown ? ', показано ' + shown : '');
+      list.replaceChildren(...rows.slice(0, shown).map(r => h('a', { class: 'row', href: href(r) },
+        h('span', { class: 'row-t' }, r[0] !== '/' ? h('small', { class: 'tn-c' }, chain(r).join(' › ')) : null, h('b', null, r[1]), h('small', { class: 'mono' }, r[0]), tags(r)), arrow())));
+      if (!rows.length) list.append(h('p', { class: 'sub' }, 'Ничего не нашлось. Попробуйте другое слово или сбросьте отбор.'));
       more.hidden = rows.length <= shown;
     };
+    all.addEventListener('click', () => { if (all.dataset.on) open.clear(); else secs.forEach(r => open.add(r[0])); keep(); draw(); });
     [q, s, f].forEach(el => el.addEventListener('input', () => { shown = 60; draw(); }));
     more.addEventListener('click', () => { shown += 120; draw(); });
+    // Переход из редактора «Показать в структуре сайта»: раскрыть родителей страницы и подсветить её.
+    const at = list.dataset.at;
+    if (at && by.has(at)) { let p = by.get(at)[6], g = 0; while (p && p !== '/' && by.has(p) && g++ < 12) { open.add(p); p = by.get(p)[6]; } keep(); }
     draw();
+    if (at && by.has(at)) {
+      const el = [...list.querySelectorAll('.tn')].find(n => n.dataset.p === at);
+      if (el) { el.classList.add('is-at'); el.scrollIntoView({ block: 'center' }); }
+    }
   }
-
-  // ───────────────────────── SEO: таблица мета-тегов ─────────────────────────
 
   function metaTable(M) {
     ctx.L.tpl = M.tpl;
-    const q = $('#mt-q'), f = $('#mt-f'), list = $('#mt-l'), more = $('#mt-m'), cnt = $('#mt-n');
+    const q = $('#mt-q'), f = $('#mt-f'), sec = $('#mt-s'), list = $('#mt-l'), more = $('#mt-m'), cnt = $('#mt-n');
     let shown = 40;
     const len = s => [...resolve(plain(s))].length;
     const bad = r => { const t = len(r[5]), d = len(r[6]); return t > 75 || t < 25 || d === 0 || d > 200 || d < 70; };
@@ -520,7 +591,7 @@
       };
       upd();
       const body = h('div', { class: 'mt-f' });
-      const det = h('details', { class: 'mt-r' }, h('summary', null, h('span', { class: 'mt-s' }, tEl, h('small', { class: 'mono' }, r[0]), dEl), tags), body);
+      const det = h('details', { class: 'mt-r' }, h('summary', null, h('span', { class: 'mt-s' }, r[7] ? h('small', { class: 'tn-c' }, r[7]) : null, tEl, h('small', { class: 'mono' }, r[0]), dEl), tags), body);
       det.addEventListener('toggle', () => {
         if (!det.open || body.childNodes.length) return;
         const o = { t: r[2], d: r[3], h1: r[4] };
@@ -545,13 +616,13 @@
     };
     const draw = () => {
       const needle = q.value.trim().toLowerCase();
-      const rows = M.rows.filter(r => (!needle || (r[0] + ' ' + r[1] + ' ' + r[5] + ' ' + r[4]).toLowerCase().includes(needle)) && (f.value === '' || (f.value === 'bad' && bad(r)) || (f.value === 'auto' && !r[2]) || (f.value === 'nod' && !r[3])));
+      const rows = M.rows.filter(r => (!sec.value || r[10] === sec.value) && (!needle || (r[0] + ' ' + r[1] + ' ' + r[5] + ' ' + r[4]).toLowerCase().includes(needle)) && (f.value === '' || (f.value === 'bad' && bad(r)) || (f.value === 'auto' && !r[2]) || (f.value === 'nod' && !r[3])));
       cnt.textContent = 'Показано: ' + Math.min(shown, rows.length) + ' из ' + rows.length;
       list.replaceChildren(...rows.slice(0, shown).map(row));
       if (!rows.length) list.append(h('p', { class: 'sub' }, 'Таких страниц нет.'));
       more.hidden = rows.length <= shown;
     };
-    [q, f].forEach(el => el.addEventListener('input', () => { shown = 40; draw(); }));
+    [q, f, sec].forEach(el => el.addEventListener('input', () => { shown = 40; draw(); }));
     more.addEventListener('click', () => { shown += 80; draw(); });
     draw();
   }

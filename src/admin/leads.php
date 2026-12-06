@@ -36,7 +36,9 @@ function adm_p_leads(): never
         foreach (ADM_LEAD_ST as $k => $name) $opts .= '<option value="' . $k . '"' . ($k === $s ? ' selected' : '') . '>' . $name . '</option>';
         $ts = strtotime($l['date']);
         $h .= '<article class="lead lead-' . ($s === '' ? 'new' : $s) . '" data-lead="' . e($l['id']) . '">'
-            . '<div class="lead-h"><b>' . e($l['name']) . '</b><time>' . e($ts ? date('d.m.Y H:i', $ts) : $l['date']) . '</time></div>'
+            . '<div class="lead-h"><b>' . e($l['name']) . '</b><time>' . e($ts ? date('d.m.Y H:i', $ts) : $l['date']) . '</time>'
+            . '<form method="post" action="' . e(adm_act('leads.delete')) . '" data-confirm="Удалить заявку «' . e($l['name']) . '» безвозвратно?">' . adm_csrf_field() . '<input type="hidden" name="id" value="' . e($l['id']) . '"><input type="hidden" name="f" value="' . e($f) . '">'
+            . '<button class="ib" type="submit" aria-label="Удалить заявку" title="Удалить заявку">' . adm_icon('trash') . '</button></form></div>'
             . '<p class="lead-p"><a class="btn btn-a btn-s" href="tel:' . e($l['phone']) . '">' . icon('phone') . '<span>' . e((string)preg_replace('~^\+7(\d{3})(\d{3})(\d{2})(\d{2})$~', '+7 ($1) $2-$3-$4', $l['phone'])) . '</span></a>'
             . '<a class="btn btn-o btn-s" href="https://wa.me/' . e($digits) . '" target="_blank" rel="noopener">' . icon('wa') . '<span>WhatsApp</span></a></p>'
             . ($l['note'] !== '' ? '<p class="lead-n">' . e($l['note']) . '</p>' : '')
@@ -66,6 +68,47 @@ function adm_a_leads_set(): never
 }
 
 /** Выгрузка заявок: CSV с разделителем «;» и меткой UTF-8, открывается в Excel двойным щелчком. */
+/**
+ * Удаление одной заявки: строка убирается из leads.csv, остальные остаются байт в байт.
+ * Файл правится под той же блокировкой, под которой api/lead.php дописывает новые заявки.
+ */
+function adm_a_leads_delete(): never
+{
+    $id = (string)preg_replace('~[^a-f0-9]~', '', (string)($_POST['id'] ?? ''));
+    $f = (string)($_POST['f'] ?? '');
+    $back = adm_url('leads', in_array($f, ['new', 'work', 'done', 'lost'], true) ? ['f' => $f] : []);
+    $file = leads_file();
+    $n = 0;
+    $fh = ($id !== '' && $file !== null && is_file($file)) ? @fopen($file, 'c+b') : false;
+    if ($fh && flock($fh, LOCK_EX)) {
+        $keep = '';
+        while (true) {
+            $from = ftell($fh);
+            $r = fgetcsv($fh, 0, ';', '"', '\\');
+            if ($r === false) break;
+            $len = ftell($fh) - $from;
+            $r = array_map(fn($x) => (string)$x, $r) + [1 => '', 2 => '', 3 => ''];
+            $rid = count($r) >= 3 && $r[0] !== '' ? substr(sha1($r[0] . '|' . $r[2] . '|' . $r[1] . '|' . $r[3]), 0, 12) : '';
+            if ($rid === $id) { $n++; continue; }
+            fseek($fh, $from);
+            $keep .= $len > 0 ? (string)fread($fh, $len) : '';
+        }
+        if ($n > 0) {
+            if ($keep !== '' && !str_ends_with($keep, "\n")) $keep .= "\n";
+            rewind($fh); ftruncate($fh, 0); fwrite($fh, $keep); fflush($fh);
+        }
+        flock($fh, LOCK_UN);
+    }
+    if ($fh) fclose($fh);
+    if ($n > 0) {
+        $meta = store_read('leads');
+        if (isset($meta[$id])) { unset($meta[$id]); store_write('leads', $meta, false); }
+        adm_log('Удалена заявка');
+        adm_flash('Заявка удалена.');
+    } else adm_flash('Такой заявки уже нет.', 'err');
+    adm_redirect($back);
+}
+
 function adm_a_leads_export(): never
 {
     $meta = store_read('leads');

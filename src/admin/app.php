@@ -76,7 +76,7 @@ function adm_action(string $a): never
         'page.publish' => 'adm_a_page_publish', 'page.revert' => 'adm_a_page_revert',
         'seo.redirect.add' => 'adm_a_redirect_add', 'seo.redirect.del' => 'adm_a_redirect_del',
         'seo.robots' => 'adm_a_seo_robots', 'seo.codes' => 'adm_a_seo_codes', 'seo.404.clear' => 'adm_a_404_clear',
-        'leads.set' => 'adm_a_leads_set', 'leads.export' => 'adm_a_leads_export',
+        'leads.set' => 'adm_a_leads_set', 'leads.export' => 'adm_a_leads_export', 'leads.delete' => 'adm_a_leads_delete',
         'media.upload' => 'adm_a_media_upload', 'media.delete' => 'adm_a_media_delete',
         'settings.save' => 'adm_a_settings_save', 'settings.password' => 'adm_a_password',
         'tools.cache' => 'adm_a_cache', 'tools.export' => 'adm_a_export', 'tools.import' => 'adm_a_import',
