@@ -20,7 +20,7 @@ php build.php --out=/путь            # собрать в другую пап
 
 Всё в `config.php`:
 
-- `base_url`: настоящий домен. Сейчас стоит заглушка `fabrika-okon.example`.
+- `base_url`: домен сайта, сейчас `https://fabrikaokon.kz`. От него строятся canonical, `sitemap.xml` и `robots.txt`.
 - `brand_legal`, почта, реквизиты: данные новой компании.
 - `prices` и `terms`: ориентиры цен и сроков. Сейчас взяты с k-o.kz, их нужно проверить.
 - `lead_email`, `telegram_token`, `telegram_chat`: куда отправлять заявки. Пока пусто, заявки пишутся только в `data/leads.csv`.
