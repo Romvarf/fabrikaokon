@@ -100,14 +100,22 @@ function adm_p_seo(): never
 function adm_seo_meta(): string
 {
     global $FO;
-    $rows = [];
-    foreach ($FO['pages'] as $path => $p) {
-        if (!empty($p['file'])) continue;
+    $rows = []; $secs = [];
+    $t = adm_tree();
+    foreach ($t['order'] as $path) {                      // порядок как в структуре сайта: раздел, за ним его страницы
+        $p = $FO['pages'][$path] ?? null;
+        if ($p === null || !empty($p['file'])) continue;
         $raw = $FO['raw'][$path] ?? [];
-        $rows[] = [$path, (string)$p['n'], (string)($raw['t'] ?? ''), (string)($raw['d'] ?? ''), (string)$p['h1'], (string)$p['t'], (string)($p['d'] ?? ''), adm_section($path), !empty($p['noindex']) ? 1 : 0, (string)($p['key'] ?? '')];
+        $top = adm_top($path);
+        if ($top === $path && !empty($t['kids'][$path])) $secs[$path] = (string)$p['n'];
+        // [адрес, название, свой title, своё описание, H1, title на сайте, описание на сайте, цепочка родителей, noindex, главный запрос, раздел]
+        $rows[] = [$path, (string)$p['n'], (string)($raw['t'] ?? ''), (string)($raw['d'] ?? ''), (string)$p['h1'], (string)$p['t'], (string)($p['d'] ?? ''), implode(' › ', array_column(adm_chain($path), 1)), !empty($p['noindex']) ? 1 : 0, (string)($p['key'] ?? ''), $top];
     }
+    $sopts = '<option value="">Весь сайт</option>';
+    foreach ($secs as $sp => $sn) $sopts .= '<option value="' . e($sp) . '">' . e($sn) . '</option>';
     $tpl = adm_lists()['tpl'];
     return '<div class="card flt"><label class="srch">' . adm_icon('search') . '<input type="search" id="mt-q" placeholder="Страница, заголовок или адрес" autocomplete="off" aria-label="Поиск"></label>'
+        . '<select id="mt-s" aria-label="Раздел">' . $sopts . '</select>'
         . '<select id="mt-f" aria-label="Что показать"><option value="">Все страницы</option><option value="bad">С замечаниями</option><option value="auto">Title подставлен автоматически</option><option value="nod">Описание не задано отдельно</option></select></div>'
         . '<div class="card"><p class="cnt" id="mt-n"></p><div id="mt-l" class="mt-l"></div><button class="btn btn-o btn-w" type="button" id="mt-m" hidden>Показать ещё</button>'
         . '<p class="sub mt">Title: лучше 45–65 знаков. Description: 120–160. Подстановки вида {p:pvc} и {t:warranty} заменяются ценами и сроками из настроек.</p></div>'
