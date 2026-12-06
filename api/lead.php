@@ -31,6 +31,7 @@ $name  = $clean('name', 80);
 $note  = $clean('note', 300);
 $page  = $clean('page', 200);
 $phone = preg_replace('/\D+/', '', (string)($_POST['phone'] ?? ''));
+if (strlen($phone) === 10) $phone = '7' . $phone; // поле формы хранит номер без кода страны, «+7» стоит перед ним
 if ($name === '' || strlen($phone) !== 11 || !in_array($phone[0], ['7', '8'], true)) {
     out(['ok' => false, 'error' => 'Проверьте имя и номер телефона.'], 422);
 }

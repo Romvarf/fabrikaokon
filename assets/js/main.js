@@ -63,25 +63,47 @@
 
   d.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeNav(); });
 
-  // ── Маска телефона: +7 (___) ___-__-__ ──
-  function fmtPhone(v) {
+  // ── Телефон: «+7 (» стоит перед полем, в самом поле только 10 цифр номера ──
+  // Номер целиком (вставка, автозаполнение из контактов: «+7 701 …», «8 701 …», «7701…») теряет код страны,
+  // поэтому «+7» не задваивается. Цифры после кода страны: 6, 7 у Казахстана, 3, 4, 8, 9 у России.
+  function telParse(v) {
     var n = v.replace(/\D/g, '');
-    if (n[0] === '8') n = '7' + n.slice(1);
-    if (n[0] !== '7') n = '7' + n;
-    n = n.slice(0, 11);
-    var o = '+7';
-    if (n.length > 1) o += ' (' + n.slice(1, 4);
-    if (n.length >= 4) o += ') ' + n.slice(4, 7);
-    if (n.length >= 7) o += '-' + n.slice(7, 9);
-    if (n.length >= 9) o += '-' + n.slice(9, 11);
+    var cut = /^\s*\+\s*7/.test(v) || n[0] === '8' || (n.length > 10 && n[0] === '7' && /[346789]/.test(n[1])) ? 1 : 0;
+    return { n: n.slice(cut, cut + 10), cut: cut };
+  }
+  function telFmt(n) {
+    var o = n.slice(0, 3);
+    if (n.length > 3) o += ') ' + n.slice(3, 6);
+    if (n.length > 6) o += '-' + n.slice(6, 8);
+    if (n.length > 8) o += '-' + n.slice(8, 10);
     return o;
+  }
+  function telFix(t) {
+    var v = t.value, p = telParse(v), o = telFmt(p.n), pos = null;
+    if (o === v) return p.n;
+    try { pos = t.selectionStart; } catch (err) {}
+    t.value = o;
+    if (pos !== null && pos < v.length && d.activeElement === t) { // правка в середине: курсор остаётся у своей цифры
+      var k = Math.max(0, v.slice(0, pos).replace(/\D/g, '').length - p.cut), i = 0;
+      for (; i < o.length && k > 0; i++) if (/\d/.test(o.charAt(i))) k--;
+      try { t.setSelectionRange(i, i); } catch (err) {}
+    }
+    return p.n;
+  }
+  function telBad(t, on) {
+    if (on) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid');
+    var w = t.closest('.tel'); if (w) w.classList.toggle('bad', on);
   }
   d.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.matches && t.matches('input[type=tel]')) { t.value = t.value.replace(/\D/g, '').length ? fmtPhone(t.value) : ''; t.removeAttribute('aria-invalid'); }
+    if (t.matches && t.matches('input[type=tel]')) { telFix(t); telBad(t, false); }
+    else if (t.removeAttribute && t.hasAttribute('aria-invalid')) t.removeAttribute('aria-invalid');
     if (t.closest && t.closest('[data-calc]')) calc(t.closest('[data-calc]'));
   });
+  // автозаполнение не всегда присылает input: поправить и при change, и при уходе из поля
+  d.addEventListener('focusout', function (e) { if (e.target.matches && e.target.matches('input[type=tel]')) telFix(e.target); });
   d.addEventListener('change', function (e) {
+    if (e.target.matches && e.target.matches('input[type=tel]')) telFix(e.target);
     var c = e.target.closest && e.target.closest('[data-calc]');
     if (!c) return;
     if (e.target.name === 'type') { // подставить типовой размер
@@ -99,14 +121,15 @@
     if (!f.matches('[data-lead]')) return;
     e.preventDefault();
     var msg = f.querySelector('.lf-msg'), name = f.elements.name, phone = f.elements.phone;
-    var digits = phone.value.replace(/\D/g, '');
+    var digits = telFix(phone);
     msg.className = 'lf-msg';
     if (!name.value.trim()) { name.setAttribute('aria-invalid', 'true'); msg.textContent = 'Укажите, как к вам обращаться.'; msg.classList.add('err'); name.focus(); return; }
-    if (digits.length !== 11) { phone.setAttribute('aria-invalid', 'true'); msg.textContent = 'Проверьте номер телефона: нужно 11 цифр.'; msg.classList.add('err'); phone.focus(); return; }
+    if (digits.length !== 10) { telBad(phone, true); msg.textContent = 'Проверьте номер телефона: после +7 нужно 10 цифр.'; msg.classList.add('err'); phone.focus(); return; }
     if (window.FO_PREVIEW) { msg.textContent = 'Это предпросмотр сайта: заявка не отправляется. На рабочем сайте форма уйдёт менеджеру.'; msg.classList.add('ok'); return; }
     var btn = f.querySelector('button[type=submit]');
     btn.disabled = true;
     var body = new FormData(f);
+    body.set('phone', '+7' + digits);
     body.append('page', location.pathname);
     body.append('_t', String(t0));
     fetch(f.getAttribute('action'), { method: 'POST', body: body, headers: { 'Accept': 'application/json' } })
