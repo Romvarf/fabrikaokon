@@ -1,0 +1,5 @@
+ErrorDocument 404 /404.html
+Options -Indexes
+<FilesMatch "^config\.php$">
+  Require all denied
+</FilesMatch>
