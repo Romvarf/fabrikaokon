@@ -97,7 +97,7 @@ function adm_p_media(): never
     $body = adm_head('Фото', 'Снимки для страниц, галерей и карточек. В редакторе страницы фото выбирается из этого списка.')
         . '<section class="card"><h2>Загрузить фото</h2>'
         . ($ok ? '<form method="post" action="' . e(adm_act('media.upload')) . '" enctype="multipart/form-data" class="fs" id="media-up">' . adm_csrf_field()
-            . '<label class="drop"><input type="file" name="photo[]" accept="image/jpeg,image/png,image/webp" multiple required>' . adm_icon('image') . '<b>Выбрать снимки</b><span>JPEG, PNG или WebP. Сайт сам уменьшит их и сохранит в двух размерах.</span></label>'
+            . '<label class="drop"><input type="file" name="photo[]" accept="image/jpeg,image/png,image/webp" multiple required>' . adm_icon('image') . '<b data-drop-t>Выбрать снимки</b><span data-drop-s>JPEG, PNG или WebP. Сайт сам уменьшит их и сохранит в двух размерах.</span></label>'
             . adm_field('Название (необязательно)', adm_input('name', '', ['maxlength' => 40, 'placeholder' => 'например: балкон на Абая']), 'По нему фото будет проще найти в списке.')
             . adm_btn('Загрузить', 'btn-a', 'load') . '<p class="sub" id="media-st" role="status"></p></form>'
             : '<p class="fl fl-err">' . adm_icon('warn') . '<span>На хостинге выключена обработка изображений (модуль GD с поддержкой WebP). Включите её в настройках PHP, и загрузка заработает.</span></p>')

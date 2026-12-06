@@ -584,7 +584,7 @@ function adm_p_pages(): never
     foreach ($secs as $path => [$name, $n]) $opts .= '<option value="' . e($path) . '">' . e($name) . ' (' . $n . ')</option>';
     $f = (string)($_GET['f'] ?? '');
     $sec = (string)($_GET['s'] ?? '');
-    $body = adm_head('Страницы', 'Структура сайта: сверху главная, под ней разделы, в разделах вложенные страницы. Нажмите на раздел, чтобы раскрыть его, на страницу — чтобы изменить. Карандаш открывает страницу самого раздела.',
+    $body = adm_head('Страницы', 'Сверху главная, под ней разделы, в разделах вложенные страницы. Нажмите на раздел, чтобы раскрыть его, на страницу, чтобы изменить. Карандаш открывает страницу самого раздела.',
             '<a class="btn btn-a" href="' . e(adm_url('page', ['new' => 1])) . '">' . adm_icon('plus') . '<span>Новая страница</span></a>')
         . '<div class="card flt"><label class="srch">' . adm_icon('search') . '<input type="search" id="pg-q" placeholder="Название, заголовок или адрес" autocomplete="off" aria-label="Поиск страницы"></label>'
         . '<select id="pg-s" aria-label="Раздел" data-v="' . e($sec) . '">' . $opts . '</select>'
@@ -637,7 +637,7 @@ function adm_p_page(): never
     foreach ($chain as [$cp, $cn]) $crumb .= '<i aria-hidden="true">›</i><a href="' . e(adm_url('page', ['path' => $cp])) . '">' . e($cn) . '</a>';
     $kidRows = '';
     $kidList = $tree['kids'][$path] ?? [];
-    foreach (array_slice($kidList, 0, 40) as $kp) {
+    foreach ($kidList as $kp) {
         $kpg = $FO['pages'][$kp] ?? $FO['raw'][$kp];
         $kidRows .= '<a class="row row-s" href="' . e(adm_url('page', ['path' => $kp])) . '"><span class="row-t"><b>' . e((string)($kpg['n'] ?? $kpg['h1'] ?? $kp)) . '</b><small class="mono">' . e($kp) . '</small></span>' . adm_icon('arrow', 'row-a') . '</a>';
     }
@@ -646,8 +646,8 @@ function adm_p_page(): never
         : implode(' › ', array_map(fn($c) => e($c[1]), $chain)) . ' › <b>' . e($name) . '</b>';
     $struct = '<section class="card"><h2>Место в структуре сайта</h2><p class="sub">' . $where . '</p>'
         . ($path !== '/' ? '<p class="sub">Уровень вложенности: ' . (int)$tree['depth'][$path] . '. Родительская страница меняется на вкладке «Параметры», в блоке «Место на сайте».</p>' : '')
-        . ($kidRows !== '' ? '<h3 class="h3">' . ($path === '/' ? 'Разделы первого уровня' : 'Вложенные страницы') . ' · ' . count($kidList) . '</h3><div class="rows">' . $kidRows . '</div>' : ($path !== '/' ? '<p class="sub">Вложенных страниц нет.</p>' : ''))
-        . (count($kidList) > 40 ? '<p class="sub mt">Показаны первые 40.</p>' : '')
+        // длинный список вложенных страниц свёрнут, чтобы адрес и история не уезжали далеко вниз
+        . ($kidRows !== '' ? '<details class="fold"' . (count($kidList) <= 6 ? ' open' : '') . '><summary><span>' . ($path === '/' ? 'Разделы первого уровня' : 'Вложенные страницы') . ' · ' . count($kidList) . '</span></summary><div class="rows">' . $kidRows . '</div></details>' : ($path !== '/' ? '<p class="sub">Вложенных страниц нет.</p>' : ''))
         . '<p class="mt"><a class="btn btn-o btn-s" href="' . e(adm_url('pages', ($top !== '' && !empty($tree['kids'][$top]) ? ['s' => $top] : []) + ['at' => $path])) . '">' . adm_icon('list') . '<span>Показать в структуре сайта</span></a></p></section>';
 
     $body = '<div class="hd"><div><p class="crumb">' . $crumb . '</p><h1>' . e($name) . '</h1>'

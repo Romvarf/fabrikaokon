@@ -141,8 +141,8 @@ function adm_p_home(): never
     }
     adm_layout('Обзор', adm_head('Обзор', 'Правки появляются на сайте сразу после сохранения.')
         . '<div class="tiles">' . $t . '</div>'
-        . '<section class="card"><h2>Частые действия</h2><div class="rows">' . $q . '</div></section>'
-        . ($log !== '' ? '<section class="card"><h2>Последние изменения</h2><ul class="log">' . $log . '</ul></section>' : ''), 'home');
+        . '<div class="cols"><section class="card"><h2>Частые действия</h2><div class="rows">' . $q . '</div></section>'
+        . ($log !== '' ? '<section class="card"><h2>Последние изменения</h2><ul class="log">' . $log . '</ul></section>' : '') . '</div>', 'home');
 }
 
 function adm_p_more(): never
