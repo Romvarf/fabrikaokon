@@ -300,7 +300,7 @@
       wrap.replaceChildren(h('table', null, h('thead', null, head), h('tbody', null, rows, del)));
     };
     draw();
-    return h('div', { class: 'f' }, h('span', { class: 'f-l' }, 'Таблица'), h('span', { class: 'f-h' }, 'Первая строка — шапка. На телефоне таблица листается вбок.'), wrap,
+    return h('div', { class: 'f' }, h('span', { class: 'f-l' }, 'Таблица'), h('span', { class: 'f-h' }, 'Первая строка — шапка. На телефоне каждая строка таблицы на сайте становится карточкой с подписями из шапки.'), wrap,
       h('div', { class: 'btns' },
         h('button', { class: 'btn btn-o btn-s', type: 'button', onclick: () => { b[3].push(b[2].map(() => '')); ctx.mark(); draw(); } }, ic('plus'), 'Строка'),
         h('button', { class: 'btn btn-o btn-s', type: 'button', onclick: () => { b[2].push(''); b[3].forEach(r => r.push('')); ctx.mark(); draw(); } }, ic('plus'), 'Столбец')));
