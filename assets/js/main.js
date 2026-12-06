@@ -54,6 +54,8 @@
       else if (dlg) { d.getElementById('zayavka') && d.getElementById('zayavka').scrollIntoView(); }
       return;
     }
+    var again = t.closest('[data-again]');
+    if (again) { var af = again.closest('form'); leadAgain(af); af.elements.name.focus(); return; }
     if (t.closest('[data-close]')) { var dl = t.closest('dialog'); if (dl) dl.close(); return; }
     if (t.tagName === 'DIALOG') { // клик по затемнению
       var r = t.getBoundingClientRect();
@@ -113,6 +115,42 @@
     calc(c);
   });
 
+  // ── Когда перезвоним: по графику из config.php (data-wh, с понедельника) в часах офиса (data-tz) ──
+  var DAYS = ['в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу', 'в воскресенье'];
+  function callWhen(f, now) {
+    var wh = (f.getAttribute('data-wh') || '').split(',');
+    var t = new Date(now.getTime() + (+f.getAttribute('data-tz') || 0) * 3600000); // часы офиса лежат в полях UTC
+    var day = (t.getUTCDay() + 6) % 7, min = t.getUTCHours() * 60 + t.getUTCMinutes(), s = span(day), i;
+    function span(k) { var m = /^(\d+):(\d+)-(\d+):(\d+)$/.exec(wh[k] || ''); return m ? [m[1] * 60 + +m[2], m[3] * 60 + +m[4]] : null; }
+    function hm(v) { return Math.floor(v / 60) + ':' + ('0' + v % 60).slice(-2); }
+    if (s && min >= s[0] && min < s[1] - 30) return f.getAttribute('data-cb') || 'сегодня до ' + hm(s[1]); // за полчаса до закрытия уже не обещаем «сегодня»
+    if (s && min < s[0]) return 'сегодня после ' + hm(s[0]);
+    for (i = 1; i <= 7; i++) if ((s = span((day + i) % 7))) return (i === 1 ? 'завтра' : DAYS[(day + i) % 7]) + ' после ' + hm(s[0]);
+    return 'в рабочее время';
+  }
+  // После отправки форма скрывается целиком, на её месте только текст: «Заявка отправлена», когда и на какой номер перезвоним
+  function leadDone(f, digits, now) {
+    var ok = f.querySelector('.lf-ok');
+    if (!ok) return false;
+    ok.querySelector('[data-when]').textContent = callWhen(f, now);
+    ok.querySelector('[data-num]').textContent = '+7 (' + telFmt(digits);
+    if (window.FO_PREVIEW && !ok.querySelector('.lf-ok-pv')) {
+      var p = d.createElement('p'); p.className = 'lf-ok-s lf-ok-pv'; p.textContent = 'Это предпросмотр сайта: заявка никуда не отправлена.';
+      ok.insertBefore(p, ok.querySelector('button'));
+    }
+    var bx = f.closest('dialog,.cb'); if (bx) bx.classList.add('sent'); // вокруг формы прячется и приглашение оставить телефон
+    f.classList.add('sent'); ok.hidden = false; ok.focus(); // фокус уходит из поля: клавиатура телефона закрывается, блок виден
+    return true;
+  }
+  function leadAgain(f) {
+    var ok = f.querySelector('.lf-ok'), bx = f.closest('dialog,.cb');
+    if (ok) ok.hidden = true;
+    f.classList.remove('sent'); if (bx) bx.classList.remove('sent');
+  }
+  d.addEventListener('close', function (e) { // окно закрыли: при следующем открытии снова форма
+    if (e.target.querySelectorAll) [].forEach.call(e.target.querySelectorAll('.lf.sent'), leadAgain);
+  }, true);
+
   // ── Отправка заявки ──
   var t0 = Date.now();
   d.addEventListener('submit', function (e) {
@@ -125,7 +163,7 @@
     msg.className = 'lf-msg';
     if (!name.value.trim()) { name.setAttribute('aria-invalid', 'true'); msg.textContent = 'Укажите, как к вам обращаться.'; msg.classList.add('err'); name.focus(); return; }
     if (digits.length !== 10) { telBad(phone, true); msg.textContent = 'Проверьте номер телефона: после +7 нужно 10 цифр.'; msg.classList.add('err'); phone.focus(); return; }
-    if (window.FO_PREVIEW) { msg.textContent = 'Это предпросмотр сайта: заявка не отправляется. На рабочем сайте форма уйдёт менеджеру.'; msg.classList.add('ok'); return; }
+    if (window.FO_PREVIEW) { f.reset(); leadDone(f, digits, new Date()); return; }
     var btn = f.querySelector('button[type=submit]');
     btn.disabled = true;
     var body = new FormData(f);
@@ -133,9 +171,13 @@
     body.append('page', location.pathname);
     body.append('_t', String(t0));
     fetch(f.getAttribute('action'), { method: 'POST', body: body, headers: { 'Accept': 'application/json' } })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j.ok, j: j }; }); })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j.ok, j: j, date: r.headers.get('Date') }; }); })
       .then(function (r) {
-        if (r.ok) { msg.textContent = r.j.message || 'Спасибо! Перезвоним в рабочее время.'; msg.classList.add('ok'); f.reset(); }
+        if (r.ok) {
+          var now = new Date(r.date || NaN); // время сервера надёжнее часов на устройстве
+          f.reset();
+          if (!leadDone(f, digits, isNaN(now) ? new Date() : now)) { msg.textContent = r.j.message || 'Заявка отправлена. Перезвоним в рабочее время.'; msg.classList.add('ok'); }
+        }
         else { msg.textContent = (r.j && r.j.error) || 'Не получилось отправить. Позвоните нам или напишите в WhatsApp.'; msg.classList.add('err'); }
       })
       .catch(function () { msg.textContent = 'Не получилось отправить. Позвоните нам или напишите в WhatsApp.'; msg.classList.add('err'); })

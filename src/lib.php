@@ -156,6 +156,24 @@ function asset(string $rel): string
 
 function abs_url(string $path): string { return rtrim((string)cfg('base_url'), '/') . $path; }
 
+/** График по дням из hours_schema: семь значений «08:00-18:00» с понедельника через запятую, пусто — выходной. */
+function work_week(): string
+{
+    $days = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+    $w = array_fill(0, 7, '');
+    foreach ((array)cfg('hours_schema', []) as $row) {
+        if (!preg_match('/^(\S+)\s+(\d{1,2}:\d{2})-(\d{1,2}:\d{2})$/', trim((string)$row), $m)) continue;
+        foreach (explode(',', $m[1]) as $part) {
+            $r = explode('-', $part);
+            $a = array_search($r[0], $days, true);
+            $b = array_search($r[1] ?? $r[0], $days, true);
+            if ($a === false || $b === false) continue;
+            for ($i = $a; $i <= $b; $i++) $w[$i] = $m[2] . '-' . $m[3];
+        }
+    }
+    return implode(',', $w);
+}
+
 /** Подстановки в текстах: {phone}, {city}, {warranty}, {p:pvc} (цена) и т. п. */
 function tpl(string $s): string
 {

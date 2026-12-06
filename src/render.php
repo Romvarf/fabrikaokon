@@ -158,20 +158,32 @@ function render_footer(): string
         . lead_form('dlg') . '</dialog>';
 }
 
-/** Форма заявки. $note = false убирает поле комментария (короткая форма в тёмной карточке). */
+/**
+ * Форма заявки. $note = false убирает поле комментария (короткая форма в тёмной карточке).
+ * После отправки main.js прячет поля и показывает блок .lf-ok: «Заявка отправлена» и когда перезвоним.
+ * Срок считается по графику (data-wh, data-tz) или берётся из config.php → callback (data-cb).
+ */
 function lead_form(string $id, string $btn = 'Жду звонка', bool $note = true): string
 {
-    return '<form class="lf" data-lead action="' . e(u('/api/lead.php')) . '" method="post" novalidate>'
+    $cb = trim((string)cfg('callback'));
+    return '<form class="lf" data-lead data-wh="' . e(work_week()) . '" data-tz="' . e((string)cfg('utc_offset', 5)) . '"' . ($cb !== '' ? ' data-cb="' . e($cb) . '"' : '')
+        . ' action="' . e(u('/api/lead.php')) . '" method="post" novalidate>'
         . '<label class="fld"><span>Ваше имя</span><input name="name" type="text" autocomplete="name" required maxlength="80"></label>'
         // «+7 (» стоит перед полем и не редактируется, в самом поле только номер без кода страны.
-            // maxlength не ставить: автозаполнение подставляет номер целиком («+7 701 …»), лишнее убирает main.js.
-            . '<label class="fld"><span>Телефон</span><span class="tel"><span class="tel-p" aria-hidden="true">+7 (</span>'
-            . '<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="___) ___-__-__" aria-label="Телефон, код +7 уже указан" required></span></label>'
+        // maxlength не ставить: автозаполнение подставляет номер целиком («+7 701 …»), лишнее убирает main.js.
+        . '<label class="fld"><span>Телефон</span><span class="tel"><span class="tel-p" aria-hidden="true">+7 (</span>'
+        . '<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="___) ___-__-__" aria-label="Телефон, код +7 уже указан" required></span></label>'
         . ($note ? '<label class="fld fld-w"><span>Комментарий <i>(необязательно)</i></span><input name="note" type="text" maxlength="300" placeholder="Например: 3 окна в квартиру, балкон"></label>' : '')
         . '<input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">'
         . '<button class="btn btn-a" type="submit">' . e($btn) . icon('arrow') . '</button>'
         . '<p class="lf-n">Нажимая кнопку, вы соглашаетесь с <a href="' . e(u('/politika-konfidencialnosti/')) . '">политикой конфиденциальности</a>.</p>'
-        . '<p class="lf-msg" role="status" aria-live="polite"></p></form>';
+        . '<p class="lf-msg" role="status" aria-live="polite"></p>'
+        . '<div class="lf-ok" tabindex="-1" hidden><span class="lf-ok-i">' . icon('check') . '</span>'
+        . '<p class="lf-ok-t">Заявка отправлена</p>'
+        . '<p class="lf-ok-p">Перезвоним <span data-when>в рабочее время</span> на номер <span data-num></span>.</p>'
+        . '<p class="lf-ok-s">Работаем: <span>' . e(cfg('hours_short')) . '.</span> Срочный вопрос: <a href="tel:' . e(cfg('phone_raw')) . '">' . e(cfg('phone')) . '</a></p>'
+        . ($id === 'dlg' ? '<button class="btn btn-a" type="button" data-close>Хорошо</button>' : '<button class="lnk" type="button" data-again>Ошиблись в номере? Отправить ещё раз</button>')
+        . '</div></form>';
 }
 
 function page_card(array $pg, string $tag = 'h3'): string

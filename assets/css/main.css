@@ -366,11 +366,29 @@ td a,th a{text-decoration:underline;text-decoration-color:var(--amber);text-deco
 .lf-msg:empty{display:none}
 .lf-msg.ok{color:var(--ok)}.lf-msg.err{color:var(--err)}
 .lf .btn{width:100%;white-space:normal;text-align:center}
+/* после отправки: поля прячутся, на их месте подтверждение */
+.lf.sent>:not(.lf-ok){display:none}
+.lf-ok{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:clamp(18px,3vw,24px);border-radius:var(--r-m);background:var(--bg);color:var(--ink);outline:0}
+.lf-ok[hidden]{display:none}
+.lf-ok-i{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--ok);color:#fff}
+.lf-ok-i .ic{width:24px;height:24px;stroke-width:2.6}
+.lf-ok-t{font-size:1.375rem;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.lf-ok-p{font-size:1.0625rem;font-weight:600}
+.lf-ok [data-num],.lf-ok-s span,.lf-ok-s a{white-space:nowrap}
+.lf-ok-s{font-size:.875rem;color:var(--mute)}
+.lf-ok-s a{font-weight:700;color:var(--ink)}
+.lf-ok .btn{margin-top:6px}
+.lf-ok .lnk{color:var(--amber-t);white-space:normal}
 .cb .fld{color:var(--dark-t)}
 .cb .fld input{border-color:var(--dark-line);background:var(--dark3);color:#fff}
 .cb .fld input::placeholder{color:#8e95a1}
 .cb .lf-n{color:#a9afba}
 .cb .lf-msg.ok{color:#7fd6a8}.cb .lf-msg.err{color:#ffb4ab}
+.cb .lf-ok{background:var(--dark3);border:1px solid var(--dark-line);color:#fff}
+.cb.sent .cb-p{display:none}
+.cb .lf-ok-s{color:var(--dark-t)}
+.cb .lf-ok-s a{color:#fff}
+.cb .lf-ok .lnk{color:var(--amber)}
 .cb .fld input[aria-invalid=true]{border-color:#ffb4ab}
 .cb .tel{border-color:var(--dark-line);background:var(--dark3)}
 .cb .tel-p{color:#fff}
@@ -407,6 +425,9 @@ td a,th a{text-decoration:underline;text-decoration-color:var(--amber);text-deco
 .dlg::backdrop{background:rgba(26,29,33,.55);backdrop-filter:blur(3px)}
 .dlg-h{font-size:1.625rem;font-weight:800;letter-spacing:-.03em;line-height:1.15;padding-right:44px}
 .dlg-p{color:var(--mute);margin:10px 0 20px}
+/* заявка из окна отправлена: в окне остаётся только подтверждение */
+.dlg.sent .dlg-h,.dlg.sent .dlg-p{display:none}
+.dlg .lf-ok{padding:0;background:none}
 .dlg-x{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:var(--r-xs);border:0;background:var(--bg);display:flex;align-items:center;justify-content:center}
 .dlg-x:hover{background:var(--line)}
 

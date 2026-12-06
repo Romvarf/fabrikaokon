@@ -60,4 +60,4 @@ if (!empty($cfg['telegram_token']) && !empty($cfg['telegram_chat'])) {
         'content' => http_build_query(['chat_id' => $cfg['telegram_chat'], 'text' => $msg])]]);
     @file_get_contents('https://api.telegram.org/bot' . $cfg['telegram_token'] . '/sendMessage', false, $ctx);
 }
-out(['ok' => true, 'message' => 'Спасибо! Перезвоним в рабочее время.']);
+out(['ok' => true, 'message' => 'Заявка отправлена. Перезвоним в рабочее время.']);
