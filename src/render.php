@@ -163,7 +163,10 @@ function lead_form(string $id, string $btn = 'Жду звонка', bool $note =
 {
     return '<form class="lf" data-lead action="' . e(u('/api/lead.php')) . '" method="post" novalidate>'
         . '<label class="fld"><span>Ваше имя</span><input name="name" type="text" autocomplete="name" required maxlength="80"></label>'
-        . '<label class="fld"><span>Телефон</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (___) ___-__-__" required></label>'
+        // «+7 (» стоит перед полем и не редактируется, в самом поле только номер без кода страны.
+            // maxlength не ставить: автозаполнение подставляет номер целиком («+7 701 …»), лишнее убирает main.js.
+            . '<label class="fld"><span>Телефон</span><span class="tel"><span class="tel-p" aria-hidden="true">+7 (</span>'
+            . '<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="___) ___-__-__" aria-label="Телефон, код +7 уже указан" required></span></label>'
         . ($note ? '<label class="fld fld-w"><span>Комментарий <i>(необязательно)</i></span><input name="note" type="text" maxlength="300" placeholder="Например: 3 окна в квартиру, балкон"></label>' : '')
         . '<input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">'
         . '<button class="btn btn-a" type="submit">' . e($btn) . icon('arrow') . '</button>'
