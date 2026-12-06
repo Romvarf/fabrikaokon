@@ -18,16 +18,26 @@ function render_head(array $p): string
 {
     global $FO;
     $path = $p['path'];
-    $title = tpl($p['t'] ?? ($p['h1'] . ' — ' . cfg('brand')));
-    $desc = tpl($p['d'] ?? '');
-    $canon = abs_url($path === '/404/' ? '/' : $path);
-    $ogimg = abs_url('/assets/img/og.png');
+    $seo = $FO['mode'] === 'preview' ? [] : store_read('seo');
+    $title = head_text($p['t'] ?? ($p['h1'] . ' — ' . cfg('brand')));
+    $desc = head_text($p['d'] ?? '');
+    $self = abs_url($path === '/404/' ? '/' : $path);
+    // canonical: сама страница или адрес, заданный в SEO-настройках страницы (путь или полный адрес)
+    $canon = trim((string)($p['canonical'] ?? ''));
+    $canon = $canon === '' ? $self : (preg_match('~^https?://~i', $canon) ? $canon : abs_url(fo_norm_path($canon)));
+    $ogt = trim((string)($p['og_t'] ?? '')) !== '' ? head_text($p['og_t']) : $title;
+    $ogd = trim((string)($p['og_d'] ?? '')) !== '' ? head_text($p['og_d']) : $desc;
+    $ogimg = og_image((string)($p['og_img'] ?? '')) ?? og_image((string)($seo['og_img'] ?? '')) ?? abs_url('/assets/img/og.png');
     $h = '<!DOCTYPE html><html lang="' . e(cfg('lang')) . '"><head><meta charset="utf-8">'
        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
-       . '<title>' . strip_tags($title) . '</title>';
-    if ($desc !== '') $h .= '<meta name="description" content="' . strip_tags($desc) . '">';
-    if (!empty($p['noindex'])) $h .= '<meta name="robots" content="noindex, follow">';
-    else $h .= '<link rel="canonical" href="' . e($canon) . '">';
+       . '<title>' . $title . '</title>';
+    if ($desc !== '') $h .= '<meta name="description" content="' . $desc . '">';
+    $noindex = !empty($p['noindex']); $nofollow = !empty($p['nofollow']);
+    if ($noindex || $nofollow) $h .= '<meta name="robots" content="' . ($noindex ? 'noindex' : 'index') . ', ' . ($nofollow ? 'nofollow' : 'follow') . '">';
+    if (!$noindex) $h .= '<link rel="canonical" href="' . e($canon) . '">';
+    foreach (['google' => 'google-site-verification', 'yandex' => 'yandex-verification'] as $k => $name) {
+        if (!empty($seo['verify'][$k])) $h .= '<meta name="' . $name . '" content="' . e((string)$seo['verify'][$k]) . '">';
+    }
     if ($FO['mode'] === 'preview') {
         $depth = substr_count(trim($path, '/'), '/') + ($path === '/' ? 0 : 1);
         if (!empty($p['file'])) $depth = 0;
@@ -36,9 +46,9 @@ function render_head(array $p): string
     }
     $h .= '<meta property="og:type" content="' . (($p['kind'] ?? '') === 'article' ? 'article' : 'website') . '">'
         . '<meta property="og:site_name" content="' . e(cfg('brand')) . '">'
-        . '<meta property="og:title" content="' . strip_tags($title) . '">'
-        . ($desc !== '' ? '<meta property="og:description" content="' . strip_tags($desc) . '">' : '')
-        . '<meta property="og:url" content="' . e($canon) . '">'
+        . '<meta property="og:title" content="' . $ogt . '">'
+        . ($ogd !== '' ? '<meta property="og:description" content="' . $ogd . '">' : '')
+        . '<meta property="og:url" content="' . e($noindex ? $self : $canon) . '">'
         . '<meta property="og:image" content="' . e($ogimg) . '">'
         . '<meta property="og:locale" content="ru_KZ">'
         . '<meta name="twitter:card" content="summary_large_image">'
@@ -50,7 +60,41 @@ function render_head(array $p): string
     foreach (schema_for($p) as $ld) {
         $h .= '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>';
     }
-    return $h . '</head>';
+    return $h . seo_codes($seo, 'head') . '</head>';
+}
+
+/** Текст для title и meta: подстановки выполнены, теги убраны, кавычки и амперсанды экранированы. */
+function head_text(string $s): string
+{
+    return e(trim(html_entity_decode(strip_tags(tpl($s)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+}
+
+/** Картинка для соцсетей: "photo:имя" → адрес файла media/og/имя.jpg (его готовит админка) или null. */
+function og_image(string $spec): ?string
+{
+    global $FO;
+    if (!str_starts_with($spec, 'photo:')) return null;
+    $name = preg_replace('~[^a-z0-9_-]~i', '', substr($spec, 6));
+    $f = $FO['root'] . '/media/og/' . $name . '.jpg';
+    return is_file($f) ? abs_url('/media/og/' . $name . '.jpg') . '?v=' . substr(md5((string)filemtime($f)), 0, 8) : null;
+}
+
+/** Счётчики и свои коды из SEO-настроек админки: $where = head или body. */
+function seo_codes(array $seo, string $where): string
+{
+    if (!$seo) return '';
+    $h = '';
+    if ($where === 'head') {
+        $ga = preg_replace('~[^A-Za-z0-9-]~', '', (string)($seo['ga'] ?? ''));
+        if ($ga !== '') $h .= '<script async src="https://www.googletagmanager.com/gtag/js?id=' . $ga . '"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","' . $ga . '");</script>';
+        $h .= (string)($seo['head'] ?? '');
+    } else {
+        $ym = preg_replace('~\D~', '', (string)($seo['metrika'] ?? ''));
+        if ($ym !== '') $h .= '<script>(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");ym(' . $ym . ',"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});</script>'
+            . '<noscript><div><img src="https://mc.yandex.ru/watch/' . $ym . '" style="position:absolute;left:-9999px" alt=""></div></noscript>';
+        $h .= (string)($seo['body'] ?? '');
+    }
+    return $h;
 }
 
 function schema_org(): array
@@ -473,7 +517,7 @@ function render_page(string $path): string
         $html .= end_block($p, !$plain);
     }
     $html .= '</main>' . render_footer() . '<script src="' . e(asset('js/main.js')) . '" defer></script>'
-        . ($FO['mode'] === 'preview' ? '<script src="' . e(asset('js/preview.js')) . '" defer></script>' : '') . '</body></html>';
+        . ($FO['mode'] === 'preview' ? '<script src="' . e(asset('js/preview.js')) . '" defer></script>' : seo_codes(store_read('seo'), 'body')) . '</body></html>';
     return fix_links($html);
 }
 
@@ -486,7 +530,8 @@ function fix_links(string $html): string
     global $FO;
     return preg_replace_callback('~<a\b([^>]*?)\shref="(/[^"#?]*)(#[^"]*)?"([^>]*)>(.*?)</a>~su', function ($m) use ($FO) {
         [$all, $pre, $path, $hash, $post, $inner] = $m + [3 => '', 4 => '', 5 => ''];
-        if (preg_match('~^/(assets|api)/~', $path)) return $all;
+        if (preg_match('~^/(assets|api|media|admin)/~', $path)) return $all;
+        $path = $FO['moved'][$path] ?? $path;          // страница переехала: ссылка ведёт сразу на новый адрес
         if (!page($path)) {
             if (str_contains($pre . $post, 'class=')) { $FO['warn'][] = $path; return $all; }
             return $inner;
@@ -530,15 +575,30 @@ function render_sitemap_xml(): string
 {
     $x = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
     foreach (pages() as $p) {
-        if (!empty($p['noindex']) || !empty($p['file'])) continue;
-        $x .= '  <url><loc>' . e(abs_url($p['path'])) . '</loc></url>' . "\n";
+        if (!in_sitemap($p)) continue;
+        $mod = !empty($p['edited']) ? date('Y-m-d', (int)$p['edited']) : (string)($p['date'] ?? '');
+        $x .= '  <url><loc>' . e(abs_url($p['path'])) . '</loc>' . ($mod !== '' ? '<lastmod>' . e($mod) . '</lastmod>' : '') . '</url>' . "\n";
     }
     return $x . '</urlset>' . "\n";
 }
 
+/** Попадает ли страница в sitemap.xml: без noindex, без чужого canonical и без отметки «не включать». */
+function in_sitemap(array $p): bool
+{
+    if (!empty($p['noindex']) || !empty($p['file']) || !empty($p['nositemap'])) return false;
+    $c = trim((string)($p['canonical'] ?? ''));
+    return $c === '' || $c === $p['path'] || $c === abs_url($p['path']);
+}
+
 function render_robots(): string
 {
-    return "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /data/\nDisallow: /*?utm_\n\n"
-         . "User-agent: Yandex\nAllow: /\nDisallow: /api/\nDisallow: /data/\nClean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&gclid&fbclid\n\n"
+    $own = trim((string)(store_read('seo')['robots'] ?? ''));          // свой текст из админки (SEO → robots.txt)
+    return $own !== '' ? $own . "\n" : robots_default();
+}
+
+function robots_default(): string
+{
+    return "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /data/\nDisallow: /admin/\nDisallow: /*?utm_\n\n"
+         . "User-agent: Yandex\nAllow: /\nDisallow: /api/\nDisallow: /data/\nDisallow: /admin/\nClean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&gclid&fbclid\n\n"
          . "Sitemap: " . abs_url('/sitemap.xml') . "\n";
 }

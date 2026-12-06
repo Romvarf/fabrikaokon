@@ -7,13 +7,15 @@ declare(strict_types=1);
  * адреса и заголовки сверяются с семантикой (data/semantics.json), внешний вид — в src/render.php.
  */
 
-$FO = ['cfg' => [], 'pages' => [], 'mode' => 'web', 'cur' => '/', 'root' => dirname(__DIR__)];
+require_once __DIR__ . '/store.php';
+
+$FO = ['cfg' => [], 'pages' => [], 'mode' => 'web', 'cur' => '/', 'root' => dirname(__DIR__), 'moved' => [], 'base' => [], 'raw' => []];
 
 function fo_boot(string $mode = 'web'): void
 {
     global $FO;
     require_once __DIR__ . '/pagefile.php';
-    $FO['cfg'] = require $FO['root'] . '/config.php';
+    $FO['cfg'] = fo_config();                  // config.php и поверх него настройки из админки
     $FO['mode'] = $mode;                       // web — обычный сайт, preview — относительные ссылки для предпросмотра
 
     // 1. Семантика: адреса, H1, ключи и приоритеты из файла ТЗ (data/semantics.json, см. tools/import_semantics.py)
@@ -34,7 +36,31 @@ function fo_boot(string $mode = 'web'): void
     foreach (glob($FO['root'] . '/src/content/*.php') as $f) $add(require $f, $f);
     foreach (glob($FO['root'] . '/src/pages/*.txt') as $f) $add(pf_parse((string)file_get_contents($f), basename($f)), $f);
 
-    // 3. Страницы с пометкой hold ждут подтверждения ассортимента и на сайт не попадают
+    // 2а. Правки из админки (см. src/store.php): изменённые поля, новые и переехавшие страницы.
+    //     $FO['base'] — страницы как в репозитории, $FO['raw'] — они же с правками, до значений по умолчанию.
+    $FO['base'] = $pages;
+    $moved = [];
+    $ovs = empty($GLOBALS['FO_NO_OV']) ? store_read('pages') : [];          // FO_NO_OV — аварийный режим index.php: сайт без правок страниц
+    foreach ((array)($GLOBALS['FO_DRAFT'] ?? []) as $path => $ov) $ovs[$path] = $ov;      // черновик для предпросмотра из админки
+    foreach ($ovs as $path => $ov) {
+        $path = (string)$path;
+        $base = $pages[$path] ?? null;
+        if ($base === null && empty($ov['new'])) continue;                   // страницу убрали из исходников
+        $p = $base ?? ['b' => [], 'path' => $path];
+        foreach ((array)($ov['f'] ?? []) as $k => $v) { if ($v === null) unset($p[$k]); else $p[$k] = $v; }
+        if (array_key_exists('h1', (array)($ov['f'] ?? []))) $p['h1_own'] = 1;
+        $p['edited'] = (int)($ov['ts'] ?? 0);
+        $to = (string)($ov['to'] ?? '');
+        if ($to !== '' && $to !== $path && !isset($pages[$to])) {              // страница переехала на новый адрес
+            unset($pages[$path]);
+            $p['from'] = $path; $p['path'] = $to;
+            $pages[$to] = $p; $moved[$path] = $to;
+        } else $pages[$path] = $p;
+    }
+    $FO['moved'] = $moved;
+    $FO['raw'] = $pages;
+
+    // 3. Страницы с пометкой hold сняты с публикации и на сайт не попадают
     $FO['hold'] = array_keys(array_filter($pages, fn($p) => !empty($p['hold'])));
     $pages = array_filter($pages, fn($p) => empty($p['hold']));
 
@@ -47,7 +73,7 @@ function fo_boot(string $mode = 'web'): void
         '/fasady/steklyannye-vkhodnye-gruppy/' => '/fasadnoe-osteklenie/', '/alyuminievye-vitrazhi/' => '/fasadnoe-osteklenie/',
     ];
     foreach ($pages as $path => &$p) {
-        $row = $sem[$path] ?? null;
+        $row = $sem[$p['from'] ?? $path] ?? null;      // переехавшая страница сохраняет свою строку семантики
         if ($row) {
             $p['sem'] = $row['id'];
             $p['prio'] = $row['prio'];
@@ -56,25 +82,45 @@ function fo_boot(string $mode = 'web'): void
             $p['kind'] ??= ['commercial' => 'service', 'article' => 'article', 'region' => 'city'][$row['type']] ?? 'info';
             if ($row['type'] === 'region') $p['parent'] ??= '/goroda/';
         }
-        if (!isset($p['h1'])) throw new RuntimeException("У страницы $path нет заголовка h1");
-        $short = preg_replace('~\s+в\s+' . preg_quote($city, '~') . 'е?$~u', '', $p['h1']);     // «Окна в Алматы» → «Окна»
-        $p['n'] ??= $short;
-        if (!isset($p['t'])) {
-            $tail = ($p['kind'] ?? '') === 'article' ? '' : ' — цены, заказ';
-            $p['t'] = (mb_strlen($p['h1'] . $tail . ' | ' . $brand) <= 68 ? $p['h1'] . $tail : $p['h1']) . ' | ' . $brand;
+        if (!isset($p['h1']) || trim((string)$p['h1']) === '') {
+            $b = $FO['base'][$p['from'] ?? $path] ?? null;
+            if ($b !== null && trim((string)($b['h1'] ?? '')) === '') throw new RuntimeException("У страницы $path нет заголовка h1");
+            $p['h1'] = $b !== null ? $b['h1'] : 'Без названия';   // правка стёрла заголовок — берём исходный; новая страница из админки ещё не заполнена
         }
-        if (!isset($p['sum']) && !empty($p['lead'])) { $x = strip_tags($p['lead']); $p['sum'] = preg_match('~^(.{20,150}?[.!?])(\s|$)~su', $x, $m) ? $m[1] : $x; }
+        $p['n'] ??= fo_auto_name($p['h1'], $city);
+        $p['t'] ??= fo_auto_title($p['h1'], (string)($p['kind'] ?? ''), $brand);
+        if (!isset($p['sum']) && !empty($p['lead'])) $p['sum'] = fo_auto_sum($p['lead']);
         if (!isset($p['d']) && !empty($p['lead'])) $p['d'] = strip_tags($p['lead']);
         if (!isset($p['art'])) $p['art'] = fo_default_art($path, $p);
         if (($p['kind'] ?? '') === 'service' && !empty($p['price'])) $p['kind'] = 'product';
     }
     unset($p);
     foreach ($pages as $path => &$p) {
-        $want = $p['parent'] ?? ($sem[$path]['parent'] ?? null) ?? ($up[$path] ?? null);
-        $p['parent'] = ($want !== null && ($want === '/' || isset($pages[$want]))) ? $want : fo_guess_parent($path, $pages);
+        $orig = $p['from'] ?? $path;
+        $want = $p['parent'] ?? ($sem[$orig]['parent'] ?? null) ?? ($up[$orig] ?? null);
+        if ($want !== null) $want = $moved[$want] ?? $want;
+        $p['parent'] = ($want !== null && $want !== $path && ($want === '/' || isset($pages[$want]))) ? $want : fo_guess_parent($path, $pages, $moved);
     }
     unset($p);
     $FO['pages'] = $pages;
+}
+
+/** Значения по умолчанию, когда поле страницы не заполнено. Ими же админка подсказывает, что получится «автоматически». */
+function fo_auto_name(string $h1, string $city): string
+{
+    return (string)preg_replace('~\s+в\s+' . preg_quote($city, '~') . 'е?$~u', '', $h1);     // «Окна в Алматы» → «Окна»
+}
+
+function fo_auto_title(string $h1, string $kind, string $brand): string
+{
+    $tail = $kind === 'article' ? '' : ' — цены, заказ';
+    return (mb_strlen($h1 . $tail . ' | ' . $brand) <= 68 ? $h1 . $tail : $h1) . ' | ' . $brand;
+}
+
+function fo_auto_sum(string $lead): string
+{
+    $x = strip_tags($lead);
+    return preg_match('~^(.{20,150}?[.!?])(\s|$)~su', $x, $m) ? $m[1] : $x;
 }
 
 /** Рисунок в шапке страницы, если автор его не задал. */
@@ -97,13 +143,14 @@ function fo_default_art(string $path, array $p): ?string
 /** Строка семантики для страницы (или null). */
 function sem(string $path): ?array { global $FO; return $FO['sem'][$path] ?? null; }
 
-function fo_guess_parent(string $path, array $pages): ?string
+function fo_guess_parent(string $path, array $pages, array $moved = []): ?string
 {
     if ($path === '/') return null;
     $parts = explode('/', trim($path, '/'));
     while (array_pop($parts) !== null && $parts) {
         $up = '/' . implode('/', $parts) . '/';
         if (isset($pages[$up])) return $up;
+        if (isset($moved[$up]) && $moved[$up] !== $path) return $moved[$up];
     }
     return '/';
 }
@@ -113,7 +160,8 @@ function term(string $k): string { global $FO; return (string)($FO['cfg']['terms
 function price(string $k): int { global $FO; return (int)($FO['cfg']['prices'][$k] ?? 0); }
 function money(int|float $v): string { return number_format((float)$v, 0, ',', "\u{00A0}") . "\u{00A0}₸"; }
 function e(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
-function page(string $path): ?array { global $FO; return $FO['pages'][$path] ?? null; }
+/** Страница по адресу. Старый адрес переехавшей страницы тоже находит её: так живут ссылки в меню и текстах. */
+function page(string $path): ?array { global $FO; return $FO['pages'][$path] ?? (isset($FO['moved'][$path]) ? ($FO['pages'][$FO['moved'][$path]] ?? null) : null); }
 function pages(): array { global $FO; return $FO['pages']; }
 
 function children(string $path): array
@@ -191,7 +239,7 @@ function tpl(string $s): string
 
 // ───────────────────────── Иконки (контурные, 24×24) ─────────────────────────
 
-function icon(string $name, string $class = ''): string
+function icon_set(): array
 {
     static $I = [
         'phone' => '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
@@ -230,6 +278,12 @@ function icon(string $name, string $class = ''): string
         'grid' => '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 9.500h16M4 15h16M9.500 4v16M15 4v16"/>',
         'chat' => '<path d="M4 5h16v11H9l-5 4z"/>',
     ];
+    return $I;
+}
+
+function icon(string $name, string $class = ''): string
+{
+    $I = icon_set();
     $d = $I[$name] ?? $I['check'];
     return '<svg class="ic' . ($class ? ' ' . $class : '') . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 }
@@ -349,13 +403,17 @@ function photo(string $name, string $alt, string $sizes = '(min-width: 900px) 56
     global $FO;
     static $dim = [];
     $big = "img/photo/$name-1200.webp"; $small = "img/photo/$name-640.webp";
+    // фото из репозитория лежат в assets/img/photo, загруженные через админку — в media/
+    $up = !is_file($FO['root'] . '/assets/' . $big) && is_file($FO['root'] . '/media/' . $name . '-1200.webp');
+    $url = $up ? fn(string $size) => u('/media/' . $name . '-' . $size . '.webp') . '?v=' . substr(md5((string)@filemtime($FO['root'] . '/media/' . $name . '-1200.webp')), 0, 8)
+               : fn(string $size) => asset("img/photo/$name-$size.webp");
     if (!isset($dim[$name])) {
-        $i = @getimagesize($FO['root'] . '/assets/' . $big);
+        $i = @getimagesize($up ? $FO['root'] . '/media/' . $name . '-1200.webp' : $FO['root'] . '/assets/' . $big);
         $dim[$name] = $i ? [$i[0], $i[1]] : [1200, 800];
     }
     [$w, $h] = $dim[$name];
-    $srcset = $FO['mode'] === 'preview' ? '' : ' srcset="' . e(asset($small)) . ' 640w, ' . e(asset($big)) . ' ' . $w . 'w" sizes="' . e($sizes) . '"';
-    return '<img' . ($class ? ' class="' . e($class) . '"' : '') . ' src="' . e(asset($FO['mode'] === 'preview' ? $small : $big)) . '"' . $srcset
+    $srcset = $FO['mode'] === 'preview' ? '' : ' srcset="' . e($url('640')) . ' 640w, ' . e($url('1200')) . ' ' . $w . 'w" sizes="' . e($sizes) . '"';
+    return '<img' . ($class ? ' class="' . e($class) . '"' : '') . ' src="' . e($url($FO['mode'] === 'preview' ? '640' : '1200')) . '"' . $srcset
         . ' width="' . $w . '" height="' . $h . '" alt="' . e($alt) . '"' . ($lazy ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"') . '>';
 }
 
