@@ -44,7 +44,7 @@ function adm_p_leads(): never
             . ($l['note'] !== '' ? '<p class="lead-n">' . e($l['note']) . '</p>' : '')
             . ($l['page'] !== '' ? '<p class="lead-s">Со страницы: ' . e(mb_strimwidth($l['page'], 0, 90, '…')) . '</p>' : '')
             . '<div class="lead-f"><label><span class="vh">Статус</span><select data-lead-s>' . $opts . '</select></label>'
-            . '<label class="lead-c"><span class="vh">Заметка</span><input type="text" data-lead-c maxlength="300" placeholder="Заметка: когда перезвонить, что решили" value="' . e((string)($meta[$l['id']]['c'] ?? '')) . '"></label></div></article>';
+            . '<label class="lead-c"><span class="vh">Заметка</span><input type="text" data-lead-c maxlength="300" placeholder="Заметка: когда перезвонить" value="' . e((string)($meta[$l['id']]['c'] ?? '')) . '"></label></div></article>';
     }
     $export = '<form method="post" action="' . e(adm_act('leads.export')) . '">' . adm_csrf_field() . adm_btn('Скачать таблицей', 'btn-o', 'load') . '</form>';
     adm_layout('Заявки', adm_head('Заявки', 'Заявки с форм сайта. Статус и заметка сохраняются сразу.', $all ? $export : '')

@@ -708,6 +708,16 @@
     });
   }
   const up = $('#media-up');
+  // Выбранные снимки показываем словами: сама кнопка выбора файла скрыта, зона целиком нажимается.
+  if (up) {
+    const inp = up.elements['photo[]'], dt = $('[data-drop-t]', up), ds = $('[data-drop-s]', up), t0 = dt.textContent, s0 = ds.textContent;
+    inp.addEventListener('change', () => {
+      const n = inp.files.length;
+      dt.textContent = n ? 'Выбрано: ' + n : t0;
+      ds.textContent = n ? [...inp.files].slice(0, 3).map(f => f.name).join(', ') + (n > 3 ? ' и ещё ' + (n - 3) : '') : s0;
+      inp.closest('.drop').classList.toggle('is-set', n > 0);
+    });
+  }
   if (up) up.addEventListener('submit', async e => {
     e.preventDefault();
     const files = [...up.elements['photo[]'].files], st = $('#media-st'), btn = $('button[type=submit]', up);
@@ -748,6 +758,12 @@
   }
 
   // ───────────────────────── Запуск ─────────────────────────
+
+  // На телефоне вкладки раздела листаются вбок: текущую ставим в середину, чтобы было видно, где вы.
+  $$('.tabs-h').forEach(n => {
+    const c = n.querySelector('.is-cur');
+    if (c && n.scrollWidth > n.clientWidth) n.scrollLeft += c.getBoundingClientRect().left - n.getBoundingClientRect().left - (n.clientWidth - c.offsetWidth) / 2;
+  });
 
   try {
     const pd = data('pages-data'); if (pd) pageList(pd);

@@ -377,3 +377,84 @@ button.tn-a{border:0;background:none;font:inherit;cursor:pointer}
 .lead-h form{flex:none;margin:-6px -6px -6px 0}
 @media (max-width:719px){.tn-pp{display:none}.tn-pe{display:inline}}
 @media (min-width:720px){.tn-k{margin-left:17px;padding-left:14px}}
+
+/* Удобство на телефоне и на широком экране */
+:root{--mw:920px;--mww:1200px}
+.main>form{display:flex;flex-direction:column;gap:14px;min-width:0}
+.cols{display:flex;flex-direction:column;gap:14px;min-width:0}
+.tb{font-size:.75rem}
+.f-h code,.sub code{font-size:.9375em}
+.kv{flex-wrap:wrap}
+.kv dd{margin-left:auto}
+/* кнопка «Сохранить» в настройках: полоса с подложкой, поля под ней не просвечивают */
+.save{bottom:calc(var(--tabs) + env(safe-area-inset-bottom));margin:0 -12px;padding:10px 12px;background:linear-gradient(to top,var(--bg) 70%,rgba(241,242,244,0))}
+/* сворачиваемые карточки и списки */
+details.card>summary,.fold>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+details.card>summary::after,.fold>summary::after{content:"";width:10px;height:10px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin-right:6px;transition:transform .2s;flex:none}
+details.card[open]>summary::after,.fold[open]>summary::after{transform:rotate(-135deg)}
+.fold{border-top:1px solid var(--line);min-width:0}
+.fold>summary{font-weight:800}
+.fold>.rows{padding-top:4px}
+/* выбор файла */
+.drop{position:relative}
+.drop input[type=file]{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0;cursor:pointer}
+.drop:focus-within{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-s)}
+.drop.is-set{border-style:solid;border-color:var(--amber);background:var(--amber-s)}
+.drop span{overflow-wrap:anywhere}
+input[type=file]{width:100%;max-width:100%;font:inherit;font-size:.9375rem;color:var(--mute)}
+input[type=file]::file-selector-button{margin-right:12px;min-height:44px;padding:8px 16px;border:0;border-radius:var(--r-s);background:var(--bg);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+@media (max-width:959px){
+  /* поля мельче 16px айфон приближает при нажатии */
+  textarea.mono,input.mono,select.mono,.tw textarea{font-size:1rem}
+  .tw .ib{width:40px;height:40px}
+  .tw textarea{min-width:190px}
+  .crumb a,.hd .sub a.mono{display:inline-flex;align-items:center;min-height:36px;min-width:36px}
+  /* вкладки раздела листаются вбок: справа видно, что есть ещё */
+  .tabs-h:not(#ed-tabs){padding-right:44px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 44px),transparent)}
+}
+@media (max-width:719px){
+  /* элементы списков в редакторе: кнопки порядка и удаления над полями, поля во всю ширину */
+  .rws{counter-reset:rw}
+  .rw{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px;counter-increment:rw}
+  .rw-c{flex-direction:row;justify-content:flex-end;align-items:center;order:-1}
+  .rw-c::before{content:"№ " counter(rw);margin-right:auto;padding-left:2px;color:var(--mute);font-size:.8125rem;font-weight:800}
+  .blk-b{padding:4px 10px 14px}
+  .grp-b{padding:0 12px 16px}
+}
+@media (max-width:519px){
+  /* четыре вкладки редактора видны сразу */
+  #ed-tabs{display:grid;grid-template-columns:1fr 1fr;overflow:visible;margin-inline:0;padding-inline:0}
+  #ed-tabs .tab{justify-content:center;padding:0 8px}
+}
+@media (min-width:720px){
+  .fs:not(.fs-2):not(.fs-3)>.btn{align-self:flex-start;min-width:220px}
+  .mt-s>b,.mt-s>small{max-width:780px}
+  .mt-f{max-width:860px}
+}
+@media (min-width:960px){
+  /* колонка с содержимым стоит по центру свободного места, а не прижата к меню */
+  .adm:not(.adm-in){padding-left:var(--side)}
+  .main{margin-inline:auto;max-width:calc(var(--mw) + 64px)}
+  .main-w{max-width:calc(var(--mww) + 64px)}
+  .bar-in{max-width:var(--mw);margin-inline:auto}
+  .save{bottom:0;margin:0;padding:20px 0}
+}
+@media (min-width:1500px){.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}}
+@media (min-width:1500px){:root{--mw:1000px;--mww:1280px}}
+@media (min-width:1800px){:root{--mw:1080px;--mww:1360px}}
+/* длинные строки текста на широком экране читать трудно */
+.main p,.f-h{max-width:860px}
+.snip{max-width:640px}
+dialog.dlg{max-width:calc(100vw - 16px)}
+/* узкие телефоны: дереву страниц нужно больше места под названия */
+.tn .row-t b{overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
+@media (max-width:380px){
+  .card{padding:16px 12px}
+  .tn-k{margin-left:6px;padding-left:6px}
+  .tn-a{gap:8px}
+  .tn-i{width:28px;height:28px;border-radius:8px}
+  .tn-i .ic{width:16px;height:16px}
+  .tn-e{width:36px}
+  .tn-n{min-width:28px;padding:3px 7px}
+  .tn-home>.tn-r{padding:2px 8px}
+}
