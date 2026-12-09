@@ -136,11 +136,15 @@ function schema_for(array $p): array
         $out[] = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $q];
     }
     $kind = $p['kind'] ?? '';
-    if ($kind === 'product' && !empty($p['price'])) {
+    $lines = price_lines($p);
+    if ($lines) {
+        // Цены в разметке — только те, что страница показывает сама (см. price_lines): нижняя, верхняя и число строк прайса.
+        // Тип AggregateOffer оставлен намеренно: с обычным Offer Google ждёт от страницы данных интернет-магазина (фото, доставка) и пишет ошибки.
         $out[] = ['@context' => 'https://schema.org', '@type' => 'Product', 'name' => $p['h1'], 'description' => strip_tags(tpl($p['d'] ?? $p['lead'] ?? '')),
             'brand' => ['@type' => 'Brand', 'name' => cfg('brand')],
-            'offers' => ['@type' => 'AggregateOffer', 'priceCurrency' => 'KZT', 'lowPrice' => price($p['price']), 'availability' => 'https://schema.org/InStock', 'url' => abs_url($path)]];
-    } elseif ($kind === 'service' || $kind === 'city') {
+            'offers' => ['@type' => 'AggregateOffer', 'priceCurrency' => 'KZT', 'lowPrice' => min($lines), 'highPrice' => max($lines), 'offerCount' => count($lines),
+                'availability' => 'https://schema.org/InStock', 'url' => abs_url($path)]];
+    } elseif ($kind === 'service' || $kind === 'city' || $kind === 'product') {
         $out[] = ['@context' => 'https://schema.org', '@type' => 'Service', 'name' => $p['h1'], 'description' => strip_tags(tpl($p['d'] ?? '')),
             'provider' => ['@id' => abs_url('/#org')], 'areaServed' => $p['area'] ?? cfg('city'), 'url' => abs_url($path)];
     } elseif ($kind === 'article') {
@@ -149,6 +153,61 @@ function schema_for(array $p): array
             'author' => ['@type' => 'Organization', 'name' => cfg('brand')], 'publisher' => ['@type' => 'Organization', 'name' => cfg('brand')], 'mainEntityOfPage' => abs_url($path)];
     }
     return $out;
+}
+
+/** Ключи цен, упомянутые в тексте как {p:ключ}. */
+function price_keys_in(string $s): array
+{
+    return preg_match_all('/\{p:([a-z0-9_\-]+)\}/', $s, $m) ? array_values(array_unique($m[1])) : [];
+}
+
+/**
+ * Цены, которые страница товара сама показывает как цены этого товара, без строки «от», добавляемой автоматически.
+ * Строкой прайса считается цена из config.php → prices:
+ *  – в фактах под заголовком («от {p:alu-warm}»);
+ *  – в характеристиках (блок specs);
+ *  – в строке таблицы, если она в этой строке одна. Две цены в одной строке — сравнение с другим товаром, такую строку не берём;
+ *  – в выборе профиля (picker): все системы ПВХ.
+ * Возвращает [ключ => цена за м²]. Монтаж (install) — услуга за изделие, в цены товара не входит.
+ */
+function price_lines_shown(array $p): array
+{
+    if (($p['kind'] ?? '') !== 'product' || empty($p['price'])) return [];
+    $row = fn($r): string => implode(' ', array_map('strval', array_filter((array)$r, 'is_scalar')));
+    $keys = [];
+    foreach ((array)($p['facts'] ?? []) as $f) foreach (price_keys_in($row($f)) as $k) $keys[] = $k;
+    foreach ((array)($p['b'] ?? []) as $b) {
+        $rows = ($b[0] ?? '') === 'specs' ? ($b[2] ?? []) : (($b[0] ?? '') === 'table' ? ($b[3] ?? []) : []);
+        foreach ((array)$rows as $r) { $in = price_keys_in($row($r)); if (count($in) === 1) $keys[] = $in[0]; }
+    }
+    if (!empty($p['picker'])) foreach (pvc_systems() as $x) $keys[] = $x[0];
+    $lines = [];
+    foreach ($keys as $k) if ($k !== 'install' && price($k) > 0) $lines[$k] = price($k);
+    // pvc — цена «от» на пластиковые окна, то есть строка Smart Pro 60: рядом с ней это не отдельное предложение
+    if (isset($lines['pvc'], $lines['smart-pro-60']) && $lines['pvc'] === $lines['smart-pro-60']) unset($lines['pvc']);
+    return $lines;
+}
+
+/**
+ * Цены товара для разметки Product: lowPrice, highPrice и offerCount считаются по этому списку.
+ * Если страница сама цену не показывает, остаётся одна строка — цена «от» из поля price; её выводит page_facts().
+ * Так в разметке нет цен, которых посетитель не видит на странице.
+ */
+function price_lines(array $p): array
+{
+    if (($p['kind'] ?? '') !== 'product' || empty($p['price'])) return [];
+    $lines = price_lines_shown($p);
+    if (!$lines && price((string)$p['price']) > 0) $lines[(string)$p['price']] = price((string)$p['price']);
+    return $lines;
+}
+
+/** Факты под заголовком. Странице товара, где цена нигде не названа, первой строкой добавляется цена «от» из поля price. */
+function page_facts(array $p): array
+{
+    $facts = (array)($p['facts'] ?? []);
+    if (($p['kind'] ?? '') !== 'product' || empty($p['price']) || price((string)$p['price']) <= 0 || price_lines_shown($p)) return $facts;
+    $label = $p['price'] === 'alu-facade' ? 'за м² фасада' : 'за м² изделия';
+    return array_merge([['от {p:' . $p['price'] . '}', $label]], $facts);
 }
 
 function render_header(array $p): string
@@ -498,7 +557,7 @@ function render_page(string $path): string
             $bc .= '<li>' . ($last ? '<span aria-current="page">' . e($name) . '</span>' : '<a href="' . e(u($t['path'])) . '">' . e($name) . '</a>') . '</li>';
         }
         $facts = '';
-        foreach ($p['facts'] ?? [] as [$v, $k]) $facts .= '<li><b>' . tpl($v) . '</b><span>' . tpl($k) . '</span></li>';
+        foreach (page_facts($p) as [$v, $k]) $facts .= '<li><b>' . tpl($v) . '</b><span>' . tpl($k) . '</span></li>';
         $plain = !empty($p['plain']);
         $picker = !empty($p['picker']);
         $second = $picker ? '<a class="btn btn-o" href="#ceny">Цены на типовые окна</a>' : '<a class="btn btn-o" href="' . e(u('/kalkulyator/')) . '">' . icon('calc') . 'Рассчитать стоимость</a>';
