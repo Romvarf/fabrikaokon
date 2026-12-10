@@ -49,8 +49,8 @@ if ($r = fo_redirect($uri)) {
     exit;
 }
 
-// 2. Готовая страница из кэша
-$cf = cache_file($uri);
+// 2. Готовая страница из кэша. Адрес /404/ сюда не попадает: страница ошибки всегда отдаётся с кодом 404 (шаг 4)
+$cf = $uri === '/404/' ? null : cache_file($uri);
 if ($cf !== null && is_file($cf)) $send((string)file_get_contents($cf), $types[$uri] ?? 'text/html');
 
 // 3. Сборка. Если правки из админки перестали сочетаться с исходниками (например, после выкладки),
@@ -69,7 +69,7 @@ if ($uri === '/sitemap.xml') { $x = render_sitemap_xml(); if (!$safe) cache_put(
 if ($uri === '/robots.txt')  { $x = render_robots(); if (!$safe) cache_put($uri, $x); $send($x, 'text/plain'); }
 
 if (isset($FO['moved'][$uri])) { header('Location: ' . $FO['moved'][$uri], true, 301); exit; }
-if ($uri !== '/' && !str_ends_with($uri, '/') && page($uri . '/')) { header('Location: ' . (page($uri . '/')['path']), true, 301); exit; }
+if ($uri !== '/' && !str_ends_with($uri, '/') && ($pg = page($uri . '/')) && empty($pg['file'])) { header('Location: ' . $pg['path'], true, 301); exit; }
 
 if (isset($FO['pages'][$uri]) && empty($FO['pages'][$uri]['file'])) {
     try { $html = render_page($uri); }
