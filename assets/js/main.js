@@ -65,9 +65,29 @@
     }
   }, true);
 
+  // ── iPhone ──
+  // Возврат «назад» в Safari достаёт страницу из памяти в том виде, в каком её оставили: закрываем меню.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) closeNav(); });
+  // Пока человек печатает, нижняя панель убрана (класс kb на html, см. main.css): не всплывает над клавиатурой.
+  var kbT;
+  function isField(el) { return !!(el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea')); }
+  d.addEventListener('focusin', function (e) { if (isField(e.target)) { clearTimeout(kbT); d.documentElement.classList.add('kb'); } });
+  d.addEventListener('focusout', function (e) {
+    if (!isField(e.target)) return;
+    clearTimeout(kbT);
+    kbT = setTimeout(function () { if (!isField(d.activeElement)) d.documentElement.classList.remove('kb'); }, 120);
+  });
+  // Без обработчика касания Safari на iPhone не показывает :active у ссылок и кнопок.
+  d.addEventListener('touchstart', function () {}, { passive: true });
+
   d.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closeNav();
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.ft-acc .ft-h')) { e.preventDefault(); ftToggle(e.target); }
+    // Клавиша ввода в поле имени подписана «Далее»: пока номер не набран, ведёт к телефону, а не отправляет форму с ошибкой.
+    if (e.key === 'Enter' && !e.isComposing && e.target.matches && e.target.matches('[data-lead] input[name=name]')) {
+      var ph = e.target.form.elements.phone;
+      if (ph && ph.value.replace(/\D/g, '').length < 10) { e.preventDefault(); ph.focus(); }
+    }
   });
 
   // ── Подвал на телефоне: разделы ссылок раскрываются по нажатию. Без скрипта все ссылки видны ──
