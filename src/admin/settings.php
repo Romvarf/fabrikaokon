@@ -364,7 +364,7 @@ function adm_import_clean(array $j): array
     $in = (array)($j['seo'] ?? []);
     foreach (['robots', 'head', 'body'] as $k) if (isset($in[$k]) && is_string($in[$k]) && trim($in[$k]) !== '') $seo[$k] = mb_substr($in[$k], 0, 20000);
     foreach (['google', 'yandex'] as $k) if (is_string($in['verify'][$k] ?? null) && ($x = (string)preg_replace('~[^A-Za-z0-9_\-=.]~', '', $in['verify'][$k])) !== '') $seo['verify'][$k] = $x;
-    if ($str($in['metrika'] ?? null) && ($x = (string)preg_replace('~\D~', '', (string)$in['metrika'])) !== '') $seo['metrika'] = $x;
+    if ($str($in['metrika'] ?? null) && (($x = (string)preg_replace('~\D~', '', (string)$in['metrika'])) !== '' || $in['metrika'] === '')) $seo['metrika'] = $x;   // пустая строка: счётчик из config.php убран
     if (is_string($in['ga'] ?? null) && preg_match('~^(G|UA|AW)-[A-Z0-9-]{4,20}$~', $in['ga'])) $seo['ga'] = $in['ga'];
     if (is_string($in['og_img'] ?? null) && preg_match('~^photo:[a-z0-9-]+$~', $in['og_img'])) $seo['og_img'] = $in['og_img'];
     $bad += count(array_diff_key($in, $seo));

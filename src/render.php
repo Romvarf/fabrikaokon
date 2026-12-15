@@ -28,8 +28,10 @@ function render_head(array $p): string
     $ogt = trim((string)($p['og_t'] ?? '')) !== '' ? head_text($p['og_t']) : $title;
     $ogd = trim((string)($p['og_d'] ?? '')) !== '' ? head_text($p['og_d']) : $desc;
     $ogimg = og_image((string)($p['og_img'] ?? '')) ?? og_image((string)($seo['og_img'] ?? '')) ?? abs_url('/assets/img/og.png');
-    $h = '<!DOCTYPE html><html lang="' . e(cfg('lang')) . '"><head><meta charset="utf-8">'
+    $ym = counters_on() ? metrika_id($seo) : '';
+    $h = '<!DOCTYPE html><html lang="' . e(cfg('lang')) . '"' . ($ym !== '' ? ' data-ym="' . $ym . '"' : '') . '><head><meta charset="utf-8">'
        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+       . metrika_code($ym)
        . '<title>' . $title . '</title>';
     if ($desc !== '') $h .= '<meta name="description" content="' . $desc . '">';
     $noindex = !empty($p['noindex']); $nofollow = !empty($p['nofollow']);
@@ -79,19 +81,50 @@ function og_image(string $spec): ?string
     return is_file($f) ? abs_url('/media/og/' . $name . '.jpg') . '?v=' . substr(md5((string)filemtime($f)), 0, 8) : null;
 }
 
-/** Счётчики и свои коды из SEO-настроек админки: $where = head или body. */
+/**
+ * Счётчики посещаемости ставятся только на настоящий сайт: их нет в предпросмотре (php build.php --preview)
+ * и на страницах, которые админка собирает для проверки и предпросмотра правок (FO_NO_COUNTERS).
+ */
+function counters_on(): bool
+{
+    global $FO;
+    return $FO['mode'] !== 'preview' && empty($GLOBALS['FO_NO_COUNTERS']);
+}
+
+/**
+ * Код счётчика Яндекс Метрики в том виде, в каком его выдаёт кабинет Метрики (способ установки «HTML»).
+ * Стоит в самом начале <head>, чтобы просмотр засчитался, даже если страницу сразу закрыли.
+ * Номер берётся из metrika_id(). Часть <noscript> стоит отдельно, в начале <body> (metrika_noscript):
+ * картинка внутри <head> недопустима и обрывает его разбор там, где скрипты не выполняются.
+ */
+function metrika_code(string $id): string
+{
+    if ($id === '') return '';
+    return '<!-- Yandex.Metrika counter --><script type="text/javascript">'
+        . '(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();'
+        . 'for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}'
+        . 'k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)'
+        . "})(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=" . $id . "', 'ym');"
+        . 'ym(' . $id . ", 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:\"dataLayer\", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});"
+        . '</script>';
+}
+
+function metrika_noscript(string $id): string
+{
+    if ($id === '') return '';
+    return '<noscript><div><img src="https://mc.yandex.ru/watch/' . $id . '" style="position:absolute; left:-9999px;" alt="" /></div></noscript><!-- /Yandex.Metrika counter -->';
+}
+
+/** Google Analytics и свои коды из SEO-настроек админки: $where = head или body. Метрика ставится отдельно, см. metrika_code(). */
 function seo_codes(array $seo, string $where): string
 {
     if (!$seo) return '';
     $h = '';
     if ($where === 'head') {
-        $ga = preg_replace('~[^A-Za-z0-9-]~', '', (string)($seo['ga'] ?? ''));
+        $ga = counters_on() ? preg_replace('~[^A-Za-z0-9-]~', '', (string)($seo['ga'] ?? '')) : '';
         if ($ga !== '') $h .= '<script async src="https://www.googletagmanager.com/gtag/js?id=' . $ga . '"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","' . $ga . '");</script>';
         $h .= (string)($seo['head'] ?? '');
     } else {
-        $ym = preg_replace('~\D~', '', (string)($seo['metrika'] ?? ''));
-        if ($ym !== '') $h .= '<script>(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");ym(' . $ym . ',"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});</script>'
-            . '<noscript><div><img src="https://mc.yandex.ru/watch/' . $ym . '" style="position:absolute;left:-9999px" alt=""></div></noscript>';
         $h .= (string)($seo['body'] ?? '');
     }
     return $h;
@@ -544,7 +577,8 @@ function render_page(string $path): string
     if (!$p) throw new RuntimeException("Нет страницы $path");
     $FO['cur'] = $path;
     $FO['secn'] = 0;
-    $html = render_head($p) . '<body class="' . ($path === '/' ? 'is-home' : 'is-inner') . '">' . render_header($p) . '<main id="main">';
+    $html = render_head($p) . '<body class="' . ($path === '/' ? 'is-home' : 'is-inner') . '">'
+          . metrika_noscript(counters_on() ? metrika_id() : '') . render_header($p) . '<main id="main">';
     if ($path === '/') {
         require_once __DIR__ . '/home.php';
         $html .= render_home($p);
