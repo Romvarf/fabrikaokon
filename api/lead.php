@@ -4,11 +4,34 @@ declare(strict_types=1);
 /**
  * Приём заявок с форм сайта. Заявка записывается в data/leads.csv и, если в config.php
  * указаны lead_email или Telegram, отправляется менеджеру.
+ *
+ * После этого заявка уходит в CRM prosale.kz (src/crm.php), если в настройках задан её адрес (crm_webhook).
+ * CRM стоит последней и получает заявку уже после ответа посетителю: её задержка или ошибка
+ * не мешают ни сохранению заявки, ни почте, ни Telegram, ни тексту «Заявка отправлена».
  */
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 
 function out(array $a, int $code = 200): never { http_response_code($code); echo json_encode($a, JSON_UNESCAPED_UNICODE); exit; }
+
+/**
+ * Отдать ответ посетителю и продолжить работу. Возвращает true, если соединение с посетителем уже закрыто
+ * (PHP-FPM); на другом хостинге ответ уходит, как только сервер его отпустит.
+ */
+function reply(array $a): bool
+{
+    $json = (string)json_encode($a, JSON_UNESCAPED_UNICODE);
+    ignore_user_abort(true);
+    if (function_exists('fastcgi_finish_request')) { echo $json; return fastcgi_finish_request(); }
+    if (!headers_sent() && !ini_get('zlib.output_compression') && !array_diff(ob_list_handlers(), ['default output handler'])) {
+        header('Content-Length: ' . strlen($json));
+        header('Connection: close');
+    }
+    echo $json;
+    while (ob_get_level() > 0 && @ob_end_flush());
+    flush();
+    return false;
+}
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') out(['ok' => false, 'error' => 'Метод не поддерживается'], 405);
 
@@ -40,6 +63,12 @@ if ($name === '' || strlen($phone) !== 11 || !in_array($phone[0], ['7', '8'], tr
 }
 $phone = '+7' . substr($phone, 1);
 
+// Для CRM: название формы, полный адрес страницы с метками, откуда пришёл посетитель (всё это присылает assets/js/main.js)
+$form = $clean('form', 80);
+$url  = $clean('url', 1000);
+$src  = ['referrer' => $clean('referrer', 500)];
+foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as $k) $src[$k] = $clean($k, 200);
+
 // Запись в CSV (защита от формул в таблицах)
 $safe = fn(string $v) => preg_match('/^[=+\-@\t]/', $v) ? "'" . $v : $v;
 $csv = function_exists('leads_file') ? leads_file() : null;
@@ -69,4 +98,27 @@ if (!empty($cfg['telegram_token']) && !empty($cfg['telegram_chat'])) {
         'content' => http_build_query(['chat_id' => $cfg['telegram_chat'], 'text' => $msg])]]);
     @file_get_contents('https://api.telegram.org/bot' . $cfg['telegram_token'] . '/sendMessage', false, $ctx);
 }
-out(['ok' => true, 'message' => 'Заявка отправлена. Перезвоним в рабочее время.']);
+$done = ['ok' => true, 'message' => 'Заявка отправлена. Перезвоним в рабочее время.'];
+
+// CRM prosale.kz: ещё один получатель, после всех прежних
+$crmLib = dirname(__DIR__) . '/src/crm.php';
+if (!is_file($crmLib) || !function_exists('fo_config')) out($done);
+try { require_once $crmLib; if (crm_import()) $cfg = fo_config(); }      // адрес CRM, положенный файлом в папку данных
+catch (Throwable $e) { out($done); }
+if (trim((string)($cfg['crm_webhook'] ?? '')) === '') out($done);
+$released = reply($done);
+try {
+    if (($crmUrl = crm_url($cfg)) === '') { crm_log($when, 0, $form, 'ОШИБКА: адрес CRM в настройках записан неверно, заявка в CRM не отправлена'); exit; }
+    // Адрес страницы: CRM по нему определяет сайт, поэтому чужой домен (переводчик, копия страницы) заменяется своим
+    $base = rtrim((string)($cfg['base_url'] ?? ''), '/');
+    $host = fn(string $u) => preg_replace('~^www\.~', '', strtolower((string)parse_url($u, PHP_URL_HOST)));
+    if ($url === '' || !preg_match('~^https?://~i', $url) || ($base !== '' && $host($url) !== $host($base))) {
+        $qs = (string)parse_url($url, PHP_URL_QUERY);
+        $url = $base . ($page !== '' && $page[0] === '/' ? $page : '/') . ($qs !== '' ? '?' . $qs : '');
+    }
+    @set_time_limit(40);
+    crm_send($crmUrl, ['phone' => $phone, 'name' => $name, 'message' => $note, 'form' => $form !== '' ? $form : 'Заявка с сайта', 'page' => $url] + $src, $when, $released);
+} catch (Throwable $e) {
+    if (function_exists('crm_log')) crm_log($when, 0, $form, 'ОШИБКА: ' . $e->getMessage());
+}
+exit;
