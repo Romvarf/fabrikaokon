@@ -190,6 +190,12 @@
     if (e.target.querySelectorAll) [].forEach.call(e.target.querySelectorAll('.lf.sent'), leadAgain);
   }, true);
 
+  // ── Цель Яндекс Метрики: номер счётчика стоит в <html data-ym>, без счётчика ничего не происходит ──
+  function goal(name) {
+    var id = +d.documentElement.getAttribute('data-ym');
+    if (id && typeof window.ym === 'function') { try { window.ym(id, 'reachGoal', name); } catch (err) {} }
+  }
+
   // ── Отправка заявки ──
   var t0 = Date.now();
   d.addEventListener('submit', function (e) {
@@ -215,6 +221,7 @@
         if (r.ok) {
           var now = new Date(r.date || NaN); // время сервера надёжнее часов на устройстве
           f.reset();
+          goal('zayavka'); // сервер принял заявку
           if (!leadDone(f, digits, isNaN(now) ? new Date() : now)) { msg.textContent = r.j.message || 'Заявка отправлена. Перезвоним в рабочее время.'; msg.classList.add('ok'); }
         }
         else { msg.textContent = (r.j && r.j.error) || 'Не получилось отправить. Позвоните нам или напишите в WhatsApp.'; msg.classList.add('err'); }

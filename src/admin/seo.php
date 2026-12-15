@@ -79,7 +79,7 @@ function adm_seo_issues(): array
     $robots = (string)($seo['robots'] ?? '');
     if ($robots !== '' && preg_match('~^\s*Disallow:\s*/\s*$~mi', $robots)) $add('robots', 'err', 'robots.txt закрывает весь сайт', 'В файле есть строка «Disallow: /». Поисковики не будут обходить сайт.', [['/robots.txt', 'проверьте раздел «robots.txt»']]);
     if (empty($seo['verify']['google']) && empty($seo['verify']['yandex'])) $add('verify', 'info', 'Сайт не подтверждён в поисковых кабинетах', 'Добавьте коды Google Search Console и Яндекс Вебмастера в разделе «Коды и счётчики».', [['/', 'нет кодов подтверждения']]);
-    if (empty($seo['metrika']) && empty($seo['ga']) && trim((string)($seo['head'] ?? '') . (string)($seo['body'] ?? '')) === '') $add('count', 'info', 'Нет счётчика посещаемости', 'Подключите Яндекс Метрику или Google Analytics в разделе «Коды и счётчики».', [['/', 'счётчик не подключён']]);
+    if (metrika_id($seo) === '' && empty($seo['ga']) && trim((string)($seo['head'] ?? '') . (string)($seo['body'] ?? '')) === '') $add('count', 'info', 'Нет счётчика посещаемости', 'Подключите Яндекс Метрику или Google Analytics в разделе «Коды и счётчики».', [['/', 'счётчик не подключён']]);
     $add('noindex', 'info', 'Закрыты от поиска (noindex)', 'Эти страницы не попадут в выдачу и в sitemap.xml. Обычно так и должно быть для служебных страниц.', $noidx);
     $held = [];
     foreach ($FO['hold'] as $path) $held[] = [$path, (string)($FO['raw'][$path]['h1'] ?? '')];
@@ -265,7 +265,7 @@ function adm_seo_codes(): string
         . adm_field('Google Search Console', adm_input('google', (string)($s['verify']['google'] ?? ''), ['spellcheck' => 'false', 'class' => 'mono', 'placeholder' => 'код из тега google-site-verification']))
         . adm_field('Яндекс Вебмастер', adm_input('yandex', (string)($s['verify']['yandex'] ?? ''), ['spellcheck' => 'false', 'class' => 'mono', 'placeholder' => 'код из тега yandex-verification'])) . '</section>'
         . '<section class="card fs"><h2>Счётчики</h2>'
-        . adm_field('Яндекс Метрика: номер счётчика', adm_input('metrika', (string)($s['metrika'] ?? ''), ['inputmode' => 'numeric', 'class' => 'mono', 'placeholder' => 'например, 12345678']), 'Код счётчика подставится на все страницы сам, с вебвизором и картой кликов.')
+        . adm_field('Яндекс Метрика: номер счётчика', adm_input('metrika', metrika_id($s), ['inputmode' => 'numeric', 'class' => 'mono', 'placeholder' => 'например, 12345678']), 'Код счётчика стоит в начале всех страниц сайта, с вебвизором и картой кликов. Чтобы убрать счётчик, сотрите номер и сохраните.')
         . adm_field('Google Analytics 4: идентификатор', adm_input('ga', (string)($s['ga'] ?? ''), ['spellcheck' => 'false', 'class' => 'mono', 'placeholder' => 'G-XXXXXXXXXX'])) . '</section>'
         . '<section class="card fs"><h2>Картинка для соцсетей и мессенджеров</h2><p class="sub">Показывается, когда ссылкой на сайт делятся в WhatsApp, Telegram и соцсетях. У страницы может быть своя картинка: она задаётся в редакторе страницы, на вкладке SEO.</p>'
         . adm_field('Картинка по умолчанию', '<select name="og_img">' . $photos . '</select>', 'Свои снимки загружаются в разделе «Фото».') . '</section>'
@@ -285,14 +285,16 @@ function adm_a_seo_codes(): never
         return (string)preg_replace('~[^A-Za-z0-9_\-=.]~', '', $v);
     };
     $s['verify'] = array_filter(['google' => $code((string)($_POST['google'] ?? '')), 'yandex' => $code((string)($_POST['yandex'] ?? ''))]);
+    // номер как в config.php отдельно не храним; свой номер или пустая строка («счётчик убран») перекрывают config.php
     $s['metrika'] = (string)preg_replace('~\D~', '', (string)($_POST['metrika'] ?? ''));
+    if ($s['metrika'] === metrika_id([])) unset($s['metrika']);
     $ga = strtoupper(trim((string)($_POST['ga'] ?? '')));
     $s['ga'] = preg_match('~^(G|UA|AW)-[A-Z0-9-]{4,20}$~', $ga) ? $ga : '';
     $s['head'] = trim(str_replace("\r\n", "\n", (string)($_POST['head'] ?? '')));
     $s['body'] = trim(str_replace("\r\n", "\n", (string)($_POST['body'] ?? '')));
     $s['og_img'] = adm_clean($_POST['og_img'] ?? '');
     if ($s['og_img'] !== '' && !adm_og_make($s['og_img'])) { adm_flash('Картинку для соцсетей подготовить не удалось: на хостинге нет поддержки обработки изображений.', 'err'); $s['og_img'] = ''; }
-    foreach (['metrika', 'ga', 'head', 'body', 'og_img'] as $k) if ($s[$k] === '') unset($s[$k]);
+    foreach (['ga', 'head', 'body', 'og_img'] as $k) if ($s[$k] === '') unset($s[$k]);
     if (!$s['verify']) unset($s['verify']);
     store_write('seo', $s);
     cache_clear();

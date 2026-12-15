@@ -392,11 +392,13 @@ function adm_try_render(string $orig, ?array $ov): string
     $all = store_read('pages');
     $GLOBALS['FO_DRAFT'] = [$orig => $ov ?? ['f' => [], 'ts' => 0]];
     if ($ov === null) { $GLOBALS['FO_DRAFT'] = []; $GLOBALS['FO_MEMO']['pages'] = array_diff_key($all, [$orig => 1]); }
+    $GLOBALS['FO_NO_COUNTERS'] = true;          // предпросмотр правок не должен попадать в статистику Метрики
     try {
         fo_boot('web');
         $path = $FO['moved'][$orig] ?? $orig;
         return isset($FO['pages'][$path]) ? render_page($path) : '';
     } finally {
+        $GLOBALS['FO_NO_COUNTERS'] = false;
         $GLOBALS['FO_DRAFT'] = [];
         $GLOBALS['FO_MEMO']['pages'] = $all;
     }
