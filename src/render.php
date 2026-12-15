@@ -298,11 +298,14 @@ function render_footer(): string
  * Форма заявки. $note = false убирает поле комментария (короткая форма в тёмной карточке).
  * После отправки main.js прячет поля и показывает блок .lf-ok: «Заявка отправлена» и когда перезвоним.
  * Срок считается по графику (data-wh, data-tz) или берётся из config.php → callback (data-cb).
+ * data-form — название формы, с которым заявка приходит в CRM. У окна заявки его заменяет data-form кнопки,
+ * которой окно открыли (калькулятор, выбор профиля): см. main.js.
  */
 function lead_form(string $id, string $btn = 'Жду звонка', bool $note = true): string
 {
     $cb = trim((string)cfg('callback'));
-    return '<form class="lf" data-lead data-wh="' . e(work_week()) . '" data-tz="' . e((string)cfg('utc_offset', 5)) . '"' . ($cb !== '' ? ' data-cb="' . e($cb) . '"' : '')
+    $form = ['dlg' => 'Вызвать замерщика', 'ct' => 'Контакты: напишите нам', 'end' => 'Перезвоним и посчитаем'][$id] ?? 'Заявка с сайта';
+    return '<form class="lf" data-lead data-form="' . e($form) . '" data-wh="' . e(work_week()) . '" data-tz="' . e((string)cfg('utc_offset', 5)) . '"' . ($cb !== '' ? ' data-cb="' . e($cb) . '"' : '')
         . ' action="' . e(u('/api/lead.php')) . '" method="post" novalidate>'
         . '<label class="fld"><span>Ваше имя</span><input name="name" type="text" autocomplete="name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next" required maxlength="80"></label>'
         // Для клавиатуры iPhone: имя с заглавной буквы и без автозамены, подпись клавиши ввода (enterkeyhint).
@@ -500,7 +503,7 @@ function pick_html(string $mode): string
             . '<div><p class="pick-l" id="pk-s">2. Профиль</p><div class="pick-s" role="group" aria-labelledby="pk-s">' . $chips . '</div></div>'
             . '<div class="pick-r"><div aria-live="polite"><p class="pick-k">Ориентир по цене</p><p class="pick-p">от <span data-out="total">' . num(pick_from($t0[3], price($s0[0]))) . "</span>\u{00A0}₸</p>"
             . '<p class="pick-d" data-out="desc">' . e($t0[0] . ' · ' . $t0[2] . ' · ' . $s0[1]) . '</p></div>'
-            . '<button class="btn btn-a" type="button" data-open="lead" data-note="pick">Вызвать замерщика' . icon('arrow') . '</button></div>'
+            . '<button class="btn btn-a" type="button" data-open="lead" data-note="pick" data-form="Калькулятор окна">Вызвать замерщика' . icon('arrow') . '</button></div>'
             . '<p class="pick-n">Однокамерный стеклопакет, цена за изделие. Монтаж стандартного окна от ' . money(price('install')) . '. Точную стоимость считаем после бесплатного замера. <a href="/kalkulyator/">Подробный калькулятор</a></p></div>';
     }
     return '<div class="pick box"' . $attr . '>'
@@ -512,7 +515,7 @@ function pick_html(string $mode): string
         . '<div><dt>Кому подойдёт</dt><dd data-out="sysWho">' . e($s0[4]) . '</dd></div></dl>'
         . (page($s0[5]) ? '<a class="lnk" data-out-href="sysUrl" href="' . e($s0[5]) . '">Подробнее о системе' . icon('arrow') . '</a>' : '') . '</div>'
         . '<div class="pick-r"><div><p class="pick-k">Цена за м² изделия</p><p class="pick-p">от <span data-out="sysPrice">' . num(price($s0[0])) . "</span>\u{00A0}₸</p></div>"
-        . '<button class="btn btn-a" type="button" data-open="lead" data-note="pick">Получить расчёт' . icon('arrow') . '</button></div></div>';
+        . '<button class="btn btn-a" type="button" data-open="lead" data-note="pick" data-form="Выбор профиля: получить расчёт">Получить расчёт' . icon('arrow') . '</button></div></div>';
 }
 
 function price_cards(): string
@@ -544,7 +547,7 @@ function calc_html(): string
         . '</form><aside class="calc-r" aria-live="polite"><p class="calc-l">Предварительно</p><p class="calc-p">от <b data-out="price">—</b></p><p class="calc-a" data-out="area"></p>'
         . '<ul class="calc-u"><li>Это ориентир по базовым ставкам, а не окончательная цена.</li><li>Подоконник, откосы и сетку посчитает менеджер: их цена зависит от размеров проёма.</li><li>Точный расчёт — после бесплатного замера.</li></ul>'
         . '<a class="btn btn-a" data-out="wa" href="' . e(wa_link()) . '" target="_blank" rel="noopener">' . icon('wa') . 'Отправить расчёт в WhatsApp</a>'
-        . '<button class="btn btn-o" type="button" data-open="lead">Вызвать замерщика</button></aside></div>';
+        . '<button class="btn btn-o" type="button" data-open="lead" data-note="calc" data-form="Калькулятор стоимости">Вызвать замерщика</button></aside></div>';
 }
 
 function contacts_html(): string

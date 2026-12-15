@@ -9,6 +9,7 @@ declare(strict_types=1);
  */
 require_once dirname(__DIR__) . '/lib.php';
 require_once dirname(__DIR__) . '/render.php';
+require_once dirname(__DIR__) . '/crm.php';
 require_once __DIR__ . '/ui.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/pages.php';
@@ -46,6 +47,7 @@ function adm_main(): void
     if ($a !== '') adm_csrf_check();
     if ($a === 'logout') adm_a_logout();
 
+    crm_import();                              // адрес CRM, положенный файлом в папку данных, переносится в настройки
     try { fo_boot('web'); }
     catch (Throwable $e) {
         // сайт не собирается: показываем причину и оставляем возможность скачать правки и сбросить их из файла
@@ -78,7 +80,7 @@ function adm_action(string $a): never
         'seo.robots' => 'adm_a_seo_robots', 'seo.codes' => 'adm_a_seo_codes', 'seo.404.clear' => 'adm_a_404_clear',
         'leads.set' => 'adm_a_leads_set', 'leads.export' => 'adm_a_leads_export', 'leads.delete' => 'adm_a_leads_delete',
         'media.upload' => 'adm_a_media_upload', 'media.delete' => 'adm_a_media_delete',
-        'settings.save' => 'adm_a_settings_save', 'settings.password' => 'adm_a_password',
+        'settings.save' => 'adm_a_settings_save', 'settings.password' => 'adm_a_password', 'settings.crm_test' => 'adm_a_crm_test',
         'tools.cache' => 'adm_a_cache', 'tools.export' => 'adm_a_export', 'tools.import' => 'adm_a_import',
     ];
     if (!isset($map[$a])) adm_json(['ok' => false, 'error' => 'Неизвестное действие'], 404);
@@ -151,7 +153,7 @@ function adm_p_more(): never
         [adm_url('media'), 'image', 'Фото', 'Загрузка снимков для страниц и галерей'],
         [adm_url('settings', ['t' => 'contacts']), 'phone', 'Контакты и график', 'Телефон, WhatsApp, адрес, часы работы'],
         [adm_url('settings', ['t' => 'prices']), 'wallet', 'Цены и сроки', 'Ставки и условия, которые подставляются в тексты'],
-        [adm_url('settings', ['t' => 'leads']), 'mail', 'Куда слать заявки', 'Почта, Telegram, срок обратного звонка'],
+        [adm_url('settings', ['t' => 'leads']), 'mail', 'Куда слать заявки', 'Почта, Telegram, CRM, срок обратного звонка'],
         [adm_url('settings', ['t' => 'menu']), 'menu', 'Меню и подвал', 'Пункты шапки и колонки внизу сайта'],
         [adm_url('settings', ['t' => 'access']), 'key', 'Пароль', 'Сменить логин или пароль'],
         [adm_url('settings', ['t' => 'tools']), 'gear', 'Сервис', 'Резервная копия правок, кэш, сведения о хостинге'],
