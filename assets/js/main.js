@@ -47,8 +47,11 @@
       var dlg = d.getElementById(opener.getAttribute('data-open'));
       if (dlg && dlg.showModal) {
         closeNav(); dlg.showModal();
-        var note = dlg.querySelector('input[name=note]');
-        if (note && opener.getAttribute('data-note') === 'pick' && pk.note) note.value = pk.note; // выбор из калькулятора уходит менеджеру вместе с заявкой
+        var note = dlg.querySelector('input[name=note]'), from = opener.getAttribute('data-note');
+        var text = from === 'pick' ? pk.note : from === 'calc' ? calcNote : '';
+        if (note && text) note.value = text; // выбор из калькулятора уходит менеджеру вместе с заявкой
+        var lf = dlg.querySelector('[data-lead]');
+        if (lf) lf.foForm = opener.getAttribute('data-form') || ''; // название формы для CRM: с какой кнопки открыли окно
         var f = dlg.querySelector('input[name=name]'); if (f) f.focus();
       }
       else if (dlg) { d.getElementById('zayavka') && d.getElementById('zayavka').scrollIntoView(); }
@@ -196,6 +199,23 @@
     if (id && typeof window.ym === 'function') { try { window.ym(id, 'reachGoal', name); } catch (err) {} }
   }
 
+  // ── Откуда пришёл посетитель ──
+  // Метки utm_* и адрес сайта, с которого человек попал к нам, запоминаются при заходе (на 30 дней, в памяти браузера)
+  // и уходят в CRM вместе с заявкой, даже если форму отправили с другой страницы. Новый заход с метками заменяет прежние.
+  var UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+  function srcRead() {
+    try { var s = JSON.parse(localStorage.getItem('fo_src') || 'null'); return s && s.t && Date.now() - s.t < 30 * 864e5 ? s : null; } catch (err) { return null; }
+  }
+  function srcSave() {
+    try {
+      var q = new URLSearchParams(location.search), s = { t: Date.now() }, has = false, ref = d.referrer || '';
+      UTM.forEach(function (k) { var v = (q.get(k) || '').slice(0, 200); if (v) { s[k] = v; has = true; } });
+      if (ref && ref.indexOf(location.protocol + '//' + location.host + '/') !== 0) s.referrer = ref.slice(0, 500); // переход с другого сайта, а не со своей страницы
+      if (has || (s.referrer && !srcRead())) localStorage.setItem('fo_src', JSON.stringify(s));
+    } catch (err) {}
+  }
+  srcSave();
+
   // ── Отправка заявки ──
   var t0 = Date.now();
   d.addEventListener('submit', function (e) {
@@ -214,6 +234,10 @@
     var body = new FormData(f);
     body.set('phone', '+7' + digits);
     body.append('page', location.pathname);
+    body.append('form', f.foForm || f.getAttribute('data-form') || '');
+    body.append('url', location.href.slice(0, 1000)); // полный адрес с метками: по нему CRM определяет сайт и рекламу
+    var src = srcRead() || {};
+    UTM.concat('referrer').forEach(function (k) { if (src[k]) body.append(k, src[k]); });
     body.append('_t', String(t0));
     fetch(f.getAttribute('action'), { method: 'POST', body: body, headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j.ok, j: j, date: r.headers.get('Date') }; }); })
@@ -232,6 +256,7 @@
 
   // ── Калькулятор ──
   function money(v) { return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₸'; }
+  var calcNote = ''; // расчёт одной строкой: подставляется в комментарий заявки, когда окно открыто кнопкой калькулятора
   function calc(c) {
     var cfg; try { cfg = JSON.parse(c.getAttribute('data-calc')); } catch (e) { return; }
     var f = c.querySelector('form');
@@ -249,9 +274,11 @@
     c.querySelector('[data-out=area]').textContent = ok ? 'Площадь изделия ' + area.toFixed(2).replace('.', ',') + ' м² · ' + money(rate) + ' за м²' : 'Укажите ширину и высоту от 40 см';
     var extras = ['install', 'sill', 'slopes', 'net'].filter(function (k) { return f.elements[k].checked; })
       .map(function (k) { return { install: 'монтаж', sill: 'подоконник', slopes: 'откосы', net: 'москитная сетка' }[k]; });
-    var text = 'Здравствуйте! Прошу рассчитать: ' + (type ? type.getAttribute('data-n') : '') + ', ' + w + '×' + h + ' см, '
+    var sum = (type ? type.getAttribute('data-n') : '') + ', ' + w + '×' + h + ' см, '
       + prof.options[prof.selectedIndex].text + ', ' + glass.options[glass.selectedIndex].text.toLowerCase()
       + (extras.length ? ', дополнительно: ' + extras.join(', ') : '') + (ok ? '. Калькулятор показал от ' + money(rounded).replace(/ /g, ' ') + '.' : '.');
+    var text = 'Здравствуйте! Прошу рассчитать: ' + sum;
+    calcNote = sum.replace(/\.$/, '');
     c.querySelector('[data-out=wa]').setAttribute('href', 'https://wa.me/' + cfg.wa + '?text=' + encodeURIComponent(text));
   }
   // ── Калькулятор первого экрана и выбор профиля ──

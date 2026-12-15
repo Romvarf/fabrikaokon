@@ -123,15 +123,48 @@ function adm_set_prices(): string
 function adm_set_leads(): string
 {
     $tok = (string)cfg('telegram_token');
+    $crm = (string)cfg('crm_webhook');
+    $log = '';
+    foreach (crm_log_tail(10) as [$when, $code, $form, $note]) {
+        $bad = !((int)$code >= 200 && (int)$code < 300);
+        $log .= '<li><span><b>' . e($form) . '</b><small>' . e(($bad ? (str_starts_with($form, 'Проверка') ? 'Не прошла. ' : 'Не дошла. ') : '') . adm_ucfirst((string)preg_replace('~^ОШИБКА:\s*~u', '', $note)) . ($bad && (int)$code > 0 ? ' (код ' . (int)$code . ')' : '')) . '</small></span><small>' . e($when) . '</small></li>';
+    }
+    $crmCard = '<section class="card"><h2>Проверка CRM</h2>'
+        . ($crm === ''
+            ? '<p class="sub">Адрес CRM не задан: заявки в CRM не отправляются. Впишите адрес выше и сохраните.</p>'
+            : '<p class="sub">Проверка отправляет в CRM пробный запрос. Заявка при этом не создаётся, клиенту ничего не приходит.</p>'
+              . '<form method="post" action="' . e(adm_act('settings.crm_test')) . '">' . adm_csrf_field() . adm_btn('Проверить связь с CRM', 'btn-o', 'turn') . '</form>')
+        . ($log !== '' ? '<h3 class="mt">Последние отправки</h3><ul class="log log-b">' . $log . '</ul><p class="sub mt">Заявка, которая не дошла до CRM, не теряется: она есть в разделе «Заявки» с тем же временем. Полный журнал: файл ' . e(CRM_LOG) . ' в папке данных.</p>' : '')
+        . '</section>';
     return '<form method="post" action="' . e(adm_act('settings.save', ['t' => 'leads'])) . '">' . adm_csrf_field()
         . '<section class="card fs"><h2>Куда приходят заявки</h2><p class="sub">Каждая заявка всегда сохраняется в разделе «Заявки». Дополнительно её можно получать на почту или в Telegram.</p>'
         . adm_field('Почта для заявок', adm_input('lead_email', (string)cfg('lead_email'), ['type' => 'email', 'autocomplete' => 'off', 'placeholder' => 'например, zakaz@fabrikaokon.kz']))
         . adm_field('Telegram: токен бота', adm_input('telegram_token', '', ['autocomplete' => 'off', 'spellcheck' => 'false', 'class' => 'mono', 'placeholder' => $tok !== '' ? 'задан, оканчивается на …' . substr($tok, -4) : '123456:ABC…']), $tok !== '' ? 'Оставьте пустым, чтобы не менять.' : 'Токен выдаёт @BotFather при создании бота.')
         . ($tok !== '' ? '<label class="chk"><input type="checkbox" name="telegram_clear" value="1"><span>Удалить токен и отключить Telegram</span></label>' : '')
         . adm_field('Telegram: номер чата', adm_input('telegram_chat', (string)cfg('telegram_chat'), ['autocomplete' => 'off', 'spellcheck' => 'false', 'class' => 'mono']), 'Число вида 123456789 или -1001234567890 для группы.') . '</section>'
+        . '<section class="card fs"><h2>CRM prosale.kz</h2><p class="sub">Каждая заявка с любой формы сайта сразу уходит в CRM. Почта, Telegram и раздел «Заявки» работают как прежде.</p>'
+        . adm_field('Адрес CRM для заявок', adm_input('crm_webhook', '', ['type' => 'url', 'autocomplete' => 'off', 'spellcheck' => 'false', 'class' => 'mono', 'placeholder' => $crm !== '' ? 'задан, оканчивается на …' . substr($crm, -4) : 'https://prosale.kz/webhooks/site-forms/…']),
+            $crm !== '' ? 'Оставьте пустым, чтобы не менять. Если в CRM адрес сменили, вставьте сюда новый.' : 'Адрес выдаёт CRM. Держите его в секрете: по нему создаются заявки.')
+        . ($crm !== '' ? '<label class="chk"><input type="checkbox" name="crm_clear" value="1"><span>Удалить адрес и не отправлять заявки в CRM</span></label>' : '') . '</section>'
         . '<section class="card fs"><h2>Текст после отправки заявки</h2>'
         . adm_field('Когда перезвоним в рабочее время', adm_input('callback', (string)cfg('callback'), ['placeholder' => 'например: в течение 15 минут']), 'Пусто — посетитель увидит «сегодня до 18:00» по графику работы. В нерабочее время срок считается сам: «завтра после 8:00».') . '</section>'
-        . '<div class="save">' . adm_btn('Сохранить', 'btn-a', 'check') . '</div></form>';
+        . '<div class="save">' . adm_btn('Сохранить', 'btn-a', 'check') . '</div></form>' . $crmCard;
+}
+
+function adm_ucfirst(string $s): string { return mb_strtoupper(mb_substr($s, 0, 1)) . mb_substr($s, 1); }
+
+/** Проверка связи с CRM из админки: пробный запрос, заявка не создаётся. */
+function adm_a_crm_test(): never
+{
+    $url = crm_url(fo_config());
+    if ($url === '') adm_flash('Адрес CRM не задан.', 'err');
+    else {
+        $off = (int)cfg('utc_offset', 5);
+        $r = crm_check($url, gmdate('Y-m-d H:i:s', time() + $off * 3600));
+        if ($r['ok']) adm_flash('Связь с CRM есть: она ответила на пробный запрос. Заявка не создавалась.');
+        else adm_flash('CRM не приняла пробный запрос: ' . e(adm_ucfirst((string)preg_replace('~^ОШИБКА:\s*~u', '', $r['note']))) . ($r['code'] > 0 ? ' (код ' . $r['code'] . ')' : '') . '.', 'err');
+    }
+    adm_redirect(adm_url('settings', ['t' => 'leads']));
 }
 
 function adm_set_menu(): string
@@ -210,6 +243,9 @@ function adm_a_settings_save(): never
         if (!empty($_POST['telegram_clear'])) $new['telegram_token'] = '';
         elseif ($tok !== '') { if (preg_match('~^\d{6,12}:[A-Za-z0-9_-]{30,50}$~', $tok)) $new['telegram_token'] = $tok; else adm_flash('Токен Telegram выглядит иначе: «цифры:буквы». Он не сохранён.', 'err'); }
         $new['telegram_chat'] = (string)preg_replace('~[^0-9@A-Za-z_-]~', '', (string)($_POST['telegram_chat'] ?? ''));
+        $crm = trim((string)($_POST['crm_webhook'] ?? ''));
+        if (!empty($_POST['crm_clear'])) $new['crm_webhook'] = '';
+        elseif ($crm !== '') { if (preg_match('~^https://[a-z0-9.-]+\.[a-z]{2,}/[^\s<>"\']+$~i', $crm) && strlen($crm) <= 500) $new['crm_webhook'] = $crm; else adm_flash('Адрес CRM должен начинаться с https:// и не содержать пробелов. Он не сохранён.', 'err'); }
         $new['callback'] = mb_substr(adm_clean($_POST['callback'] ?? ''), 0, 60);
     } elseif ($t === 'menu') {
         $in = adm_body();
@@ -286,7 +322,7 @@ function adm_a_export(): never
 {
     $data = ['v' => 1, 'site' => (string)cfg('base_url'), 'ts' => time()];
     foreach (['settings', 'pages', 'seo', 'redirects'] as $k) $data[$k] = store_read($k);
-    foreach (['telegram_token'] as $secret) unset($data['settings'][$secret]);            // ключи доступа в копию не попадают
+    foreach (['telegram_token', 'crm_webhook'] as $secret) unset($data['settings'][$secret]);            // ключи доступа в копию не попадают
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="fabrikaokon-pravki-' . date('Y-m-d') . '.json"');
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
@@ -309,7 +345,7 @@ function adm_import_clean(array $j): array
     $base = adm_base_cfg();
     $set = [];
     foreach ((array)($j['settings'] ?? []) as $k => $v) {
-        if (!is_string($k) || !array_key_exists($k, $base) || in_array($k, ['telegram_token', 'base_url', 'lang', 'utc_offset', 'country'], true)) { $bad++; continue; }
+        if (!is_string($k) || !array_key_exists($k, $base) || in_array($k, ['telegram_token', 'crm_webhook', 'base_url', 'lang', 'utc_offset', 'country'], true)) { $bad++; continue; }
         if ($k === 'prices' || $k === 'terms') {
             $d = [];
             foreach ((array)$v as $kk => $vv) if (array_key_exists($kk, $base[$k]) && $str($vv)) $d[$kk] = $k === 'prices' ? max(0, (int)$vv) : adm_clean($vv); else $bad++;
@@ -390,7 +426,7 @@ function adm_a_import(): never
     [$new, $bad] = adm_import_clean($j);
     $old = [];
     foreach (['settings', 'pages', 'seo', 'redirects'] as $k) $old[$k] = store_read($k);
-    if (isset($old['settings']['telegram_token'])) $new['settings']['telegram_token'] = $old['settings']['telegram_token'];   // ключа в копии нет, оставляем действующий
+    foreach (['telegram_token', 'crm_webhook'] as $secret) if (isset($old['settings'][$secret])) $new['settings'][$secret] = $old['settings'][$secret];   // ключей в копии нет, оставляем действующие
     // пробная сборка: любое предупреждение считается ошибкой, страница с ошибкой остаётся без правки
     set_error_handler(function (int $no, string $msg) { throw new ErrorException($msg, 0, $no); }, E_ALL & ~E_DEPRECATED);
     try {
