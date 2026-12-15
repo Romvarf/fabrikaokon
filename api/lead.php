@@ -116,8 +116,13 @@ try {
         $qs = (string)parse_url($url, PHP_URL_QUERY);
         $url = $base . ($page !== '' && $page[0] === '/' ? $page : '/') . ($qs !== '' ? '?' . $qs : '');
     }
+    // Подпись сайта: в названии формы и последней строкой текста, у каждой заявки
+    $label = trim((string)($cfg['crm_label'] ?? ''));
+    $form = $form !== '' ? $form : 'Заявка с сайта';
+    $text = $note;
+    if ($label !== '') { $form = $label . ': ' . $form; $text = ltrim($note . "\n" . 'Заявка с сайта ' . $label); }
     @set_time_limit(40);
-    crm_send($crmUrl, ['phone' => $phone, 'name' => $name, 'message' => $note, 'form' => $form !== '' ? $form : 'Заявка с сайта', 'page' => $url] + $src, $when, $released);
+    crm_send($crmUrl, ['phone' => $phone, 'name' => $name, 'message' => $text, 'form' => $form, 'page' => $url] + $src, $when, $released);
 } catch (Throwable $e) {
     if (function_exists('crm_log')) crm_log($when, 0, $form, 'ОШИБКА: ' . $e->getMessage());
 }
