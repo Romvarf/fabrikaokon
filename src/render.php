@@ -28,8 +28,10 @@ function render_head(array $p): string
     $ogt = trim((string)($p['og_t'] ?? '')) !== '' ? head_text($p['og_t']) : $title;
     $ogd = trim((string)($p['og_d'] ?? '')) !== '' ? head_text($p['og_d']) : $desc;
     $ogimg = og_image((string)($p['og_img'] ?? '')) ?? og_image((string)($seo['og_img'] ?? '')) ?? abs_url('/assets/img/og.png');
-    $h = '<!DOCTYPE html><html lang="' . e(cfg('lang')) . '"><head><meta charset="utf-8">'
+    $ym = counters_on() ? metrika_id($seo) : '';
+    $h = '<!DOCTYPE html><html lang="' . e(cfg('lang')) . '"' . ($ym !== '' ? ' data-ym="' . $ym . '"' : '') . '><head><meta charset="utf-8">'
        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+       . metrika_code($ym)
        . '<title>' . $title . '</title>';
     if ($desc !== '') $h .= '<meta name="description" content="' . $desc . '">';
     $noindex = !empty($p['noindex']); $nofollow = !empty($p['nofollow']);
@@ -79,19 +81,50 @@ function og_image(string $spec): ?string
     return is_file($f) ? abs_url('/media/og/' . $name . '.jpg') . '?v=' . substr(md5((string)filemtime($f)), 0, 8) : null;
 }
 
-/** Счётчики и свои коды из SEO-настроек админки: $where = head или body. */
+/**
+ * Счётчики посещаемости ставятся только на настоящий сайт: их нет в предпросмотре (php build.php --preview)
+ * и на страницах, которые админка собирает для проверки и предпросмотра правок (FO_NO_COUNTERS).
+ */
+function counters_on(): bool
+{
+    global $FO;
+    return $FO['mode'] !== 'preview' && empty($GLOBALS['FO_NO_COUNTERS']);
+}
+
+/**
+ * Код счётчика Яндекс Метрики в том виде, в каком его выдаёт кабинет Метрики (способ установки «HTML»).
+ * Стоит в самом начале <head>, чтобы просмотр засчитался, даже если страницу сразу закрыли.
+ * Номер берётся из metrika_id(). Часть <noscript> стоит отдельно, в начале <body> (metrika_noscript):
+ * картинка внутри <head> недопустима и обрывает его разбор там, где скрипты не выполняются.
+ */
+function metrika_code(string $id): string
+{
+    if ($id === '') return '';
+    return '<!-- Yandex.Metrika counter --><script type="text/javascript">'
+        . '(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();'
+        . 'for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}'
+        . 'k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)'
+        . "})(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=" . $id . "', 'ym');"
+        . 'ym(' . $id . ", 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:\"dataLayer\", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});"
+        . '</script>';
+}
+
+function metrika_noscript(string $id): string
+{
+    if ($id === '') return '';
+    return '<noscript><div><img src="https://mc.yandex.ru/watch/' . $id . '" style="position:absolute; left:-9999px;" alt="" /></div></noscript><!-- /Yandex.Metrika counter -->';
+}
+
+/** Google Analytics и свои коды из SEO-настроек админки: $where = head или body. Метрика ставится отдельно, см. metrika_code(). */
 function seo_codes(array $seo, string $where): string
 {
     if (!$seo) return '';
     $h = '';
     if ($where === 'head') {
-        $ga = preg_replace('~[^A-Za-z0-9-]~', '', (string)($seo['ga'] ?? ''));
+        $ga = counters_on() ? preg_replace('~[^A-Za-z0-9-]~', '', (string)($seo['ga'] ?? '')) : '';
         if ($ga !== '') $h .= '<script async src="https://www.googletagmanager.com/gtag/js?id=' . $ga . '"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","' . $ga . '");</script>';
         $h .= (string)($seo['head'] ?? '');
     } else {
-        $ym = preg_replace('~\D~', '', (string)($seo['metrika'] ?? ''));
-        if ($ym !== '') $h .= '<script>(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");ym(' . $ym . ',"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});</script>'
-            . '<noscript><div><img src="https://mc.yandex.ru/watch/' . $ym . '" style="position:absolute;left:-9999px" alt=""></div></noscript>';
         $h .= (string)($seo['body'] ?? '');
     }
     return $h;
@@ -271,12 +304,13 @@ function lead_form(string $id, string $btn = 'Жду звонка', bool $note =
     $cb = trim((string)cfg('callback'));
     return '<form class="lf" data-lead data-wh="' . e(work_week()) . '" data-tz="' . e((string)cfg('utc_offset', 5)) . '"' . ($cb !== '' ? ' data-cb="' . e($cb) . '"' : '')
         . ' action="' . e(u('/api/lead.php')) . '" method="post" novalidate>'
-        . '<label class="fld"><span>Ваше имя</span><input name="name" type="text" autocomplete="name" required maxlength="80"></label>'
+        . '<label class="fld"><span>Ваше имя</span><input name="name" type="text" autocomplete="name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next" required maxlength="80"></label>'
+        // Для клавиатуры iPhone: имя с заглавной буквы и без автозамены, подпись клавиши ввода (enterkeyhint).
         // «+7 (» стоит перед полем и не редактируется, в самом поле только номер без кода страны.
         // maxlength не ставить: автозаполнение подставляет номер целиком («+7 701 …»), лишнее убирает main.js.
         . '<label class="fld"><span>Телефон</span><span class="tel"><span class="tel-p" aria-hidden="true">+7 (</span>'
-        . '<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="___) ___-__-__" aria-label="Телефон, код +7 уже указан" required></span></label>'
-        . ($note ? '<label class="fld fld-w"><span>Комментарий <i>(необязательно)</i></span><input name="note" type="text" maxlength="300" placeholder="Например: 3 окна в квартиру, балкон"></label>' : '')
+        . '<input name="phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="send" placeholder="___) ___-__-__" aria-label="Телефон, код +7 уже указан" required></span></label>'
+        . ($note ? '<label class="fld fld-w"><span>Комментарий <i>(необязательно)</i></span><input name="note" type="text" enterkeyhint="send" maxlength="300" placeholder="Например: 3 окна в квартиру, балкон"></label>' : '')
         . '<input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">'
         . '<button class="btn btn-a" type="submit">' . e($btn) . icon('arrow') . '</button>'
         . '<p class="lf-n">Нажимая кнопку, вы соглашаетесь с <a href="' . e(u('/politika-konfidencialnosti/')) . '">политикой конфиденциальности</a>.</p>'
@@ -502,8 +536,8 @@ function calc_html(): string
     foreach ($types as $i => [$k, $n, $w, $hh]) $t .= '<label class="ct"><input type="radio" name="type" value="' . $k . '" data-w="' . $w . '" data-h="' . $hh . '" data-n="' . e($n) . '"' . ($i === 1 ? ' checked' : '') . '><span>' . win_svg($k) . '<b>' . e($n) . '</b></span></label>';
     return '<div class="calc" data-calc=\'' . e($data) . '\'><form class="calc-f" novalidate>'
         . '<fieldset><legend>1. Тип конструкции</legend><div class="ct-g">' . $t . '</div></fieldset>'
-        . '<fieldset><legend>2. Размеры проёма, см</legend><div class="row2"><label class="fld"><span>Ширина</span><input name="w" type="number" inputmode="numeric" min="40" max="600" value="130"></label><label class="fld"><span>Высота</span><input name="h" type="number" inputmode="numeric" min="40" max="300" value="140"></label></div></fieldset>'
-        . '<fieldset><legend>3. Профиль</legend><div class="row2"><label class="fld"><span>Система</span><select name="profile">'
+        . '<fieldset><legend>2. Размеры проёма, см</legend><div class="row2"><label class="fld"><span>Ширина</span><input name="w" type="number" inputmode="numeric" enterkeyhint="done" min="40" max="600" value="130"></label><label class="fld"><span>Высота</span><input name="h" type="number" inputmode="numeric" enterkeyhint="done" min="40" max="300" value="140"></label></div></fieldset>'
+        . '<fieldset><legend>3. Профиль</legend><div class="row2 row2-s"><label class="fld"><span>Система</span><select name="profile">'
         . '<option value="smart-pro-60">Smart Pro 60 — ПВХ, 60 мм</option><option value="rehau-blitz">Rehau Blitz — ПВХ, 60 мм</option><option value="smart-termo-70">Smart Termo 70 — ПВХ, 70 мм</option><option value="rehau-geneo">Rehau Geneo — ПВХ, 86 мм</option><option value="alu-cold">Алюминий холодный</option><option value="alu-warm">Алюминий тёплый</option></select></label>'
         . '<label class="fld"><span>Стеклопакет</span><select name="glass"><option value="1">Однокамерный (2 стекла)</option><option value="1.12">Двухкамерный (3 стекла)</option><option value="1.2">Двухкамерный энергосберегающий</option></select></label></div></fieldset>'
         . '<fieldset><legend>4. Дополнительно</legend><div class="chk"><label><input type="checkbox" name="install" checked><span>Монтаж</span></label><label><input type="checkbox" name="sill"><span>Подоконник</span></label><label><input type="checkbox" name="slopes"><span>Откосы</span></label><label><input type="checkbox" name="net"><span>Москитная сетка</span></label></div></fieldset>'
@@ -543,7 +577,8 @@ function render_page(string $path): string
     if (!$p) throw new RuntimeException("Нет страницы $path");
     $FO['cur'] = $path;
     $FO['secn'] = 0;
-    $html = render_head($p) . '<body class="' . ($path === '/' ? 'is-home' : 'is-inner') . '">' . render_header($p) . '<main id="main">';
+    $html = render_head($p) . '<body class="' . ($path === '/' ? 'is-home' : 'is-inner') . '">'
+          . metrika_noscript(counters_on() ? metrika_id() : '') . render_header($p) . '<main id="main">';
     if ($path === '/') {
         require_once __DIR__ . '/home.php';
         $html .= render_home($p);

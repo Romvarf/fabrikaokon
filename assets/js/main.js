@@ -65,9 +65,29 @@
     }
   }, true);
 
+  // ── iPhone ──
+  // Возврат «назад» в Safari достаёт страницу из памяти в том виде, в каком её оставили: закрываем меню.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) closeNav(); });
+  // Пока человек печатает, нижняя панель убрана (класс kb на html, см. main.css): не всплывает над клавиатурой.
+  var kbT;
+  function isField(el) { return !!(el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea')); }
+  d.addEventListener('focusin', function (e) { if (isField(e.target)) { clearTimeout(kbT); d.documentElement.classList.add('kb'); } });
+  d.addEventListener('focusout', function (e) {
+    if (!isField(e.target)) return;
+    clearTimeout(kbT);
+    kbT = setTimeout(function () { if (!isField(d.activeElement)) d.documentElement.classList.remove('kb'); }, 120);
+  });
+  // Без обработчика касания Safari на iPhone не показывает :active у ссылок и кнопок.
+  d.addEventListener('touchstart', function () {}, { passive: true });
+
   d.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closeNav();
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.ft-acc .ft-h')) { e.preventDefault(); ftToggle(e.target); }
+    // Клавиша ввода в поле имени подписана «Далее»: пока номер не набран, ведёт к телефону, а не отправляет форму с ошибкой.
+    if (e.key === 'Enter' && !e.isComposing && e.target.matches && e.target.matches('[data-lead] input[name=name]')) {
+      var ph = e.target.form.elements.phone;
+      if (ph && ph.value.replace(/\D/g, '').length < 10) { e.preventDefault(); ph.focus(); }
+    }
   });
 
   // ── Подвал на телефоне: разделы ссылок раскрываются по нажатию. Без скрипта все ссылки видны ──
@@ -170,6 +190,12 @@
     if (e.target.querySelectorAll) [].forEach.call(e.target.querySelectorAll('.lf.sent'), leadAgain);
   }, true);
 
+  // ── Цель Яндекс Метрики: номер счётчика стоит в <html data-ym>, без счётчика ничего не происходит ──
+  function goal(name) {
+    var id = +d.documentElement.getAttribute('data-ym');
+    if (id && typeof window.ym === 'function') { try { window.ym(id, 'reachGoal', name); } catch (err) {} }
+  }
+
   // ── Отправка заявки ──
   var t0 = Date.now();
   d.addEventListener('submit', function (e) {
@@ -195,6 +221,7 @@
         if (r.ok) {
           var now = new Date(r.date || NaN); // время сервера надёжнее часов на устройстве
           f.reset();
+          goal('zayavka'); // сервер принял заявку
           if (!leadDone(f, digits, isNaN(now) ? new Date() : now)) { msg.textContent = r.j.message || 'Заявка отправлена. Перезвоним в рабочее время.'; msg.classList.add('ok'); }
         }
         else { msg.textContent = (r.j && r.j.error) || 'Не получилось отправить. Позвоните нам или напишите в WhatsApp.'; msg.classList.add('err'); }
