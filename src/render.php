@@ -271,12 +271,13 @@ function lead_form(string $id, string $btn = 'Жду звонка', bool $note =
     $cb = trim((string)cfg('callback'));
     return '<form class="lf" data-lead data-wh="' . e(work_week()) . '" data-tz="' . e((string)cfg('utc_offset', 5)) . '"' . ($cb !== '' ? ' data-cb="' . e($cb) . '"' : '')
         . ' action="' . e(u('/api/lead.php')) . '" method="post" novalidate>'
-        . '<label class="fld"><span>Ваше имя</span><input name="name" type="text" autocomplete="name" required maxlength="80"></label>'
+        . '<label class="fld"><span>Ваше имя</span><input name="name" type="text" autocomplete="name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next" required maxlength="80"></label>'
+        // Для клавиатуры iPhone: имя с заглавной буквы и без автозамены, подпись клавиши ввода (enterkeyhint).
         // «+7 (» стоит перед полем и не редактируется, в самом поле только номер без кода страны.
         // maxlength не ставить: автозаполнение подставляет номер целиком («+7 701 …»), лишнее убирает main.js.
         . '<label class="fld"><span>Телефон</span><span class="tel"><span class="tel-p" aria-hidden="true">+7 (</span>'
-        . '<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="___) ___-__-__" aria-label="Телефон, код +7 уже указан" required></span></label>'
-        . ($note ? '<label class="fld fld-w"><span>Комментарий <i>(необязательно)</i></span><input name="note" type="text" maxlength="300" placeholder="Например: 3 окна в квартиру, балкон"></label>' : '')
+        . '<input name="phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="send" placeholder="___) ___-__-__" aria-label="Телефон, код +7 уже указан" required></span></label>'
+        . ($note ? '<label class="fld fld-w"><span>Комментарий <i>(необязательно)</i></span><input name="note" type="text" enterkeyhint="send" maxlength="300" placeholder="Например: 3 окна в квартиру, балкон"></label>' : '')
         . '<input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">'
         . '<button class="btn btn-a" type="submit">' . e($btn) . icon('arrow') . '</button>'
         . '<p class="lf-n">Нажимая кнопку, вы соглашаетесь с <a href="' . e(u('/politika-konfidencialnosti/')) . '">политикой конфиденциальности</a>.</p>'
@@ -502,8 +503,8 @@ function calc_html(): string
     foreach ($types as $i => [$k, $n, $w, $hh]) $t .= '<label class="ct"><input type="radio" name="type" value="' . $k . '" data-w="' . $w . '" data-h="' . $hh . '" data-n="' . e($n) . '"' . ($i === 1 ? ' checked' : '') . '><span>' . win_svg($k) . '<b>' . e($n) . '</b></span></label>';
     return '<div class="calc" data-calc=\'' . e($data) . '\'><form class="calc-f" novalidate>'
         . '<fieldset><legend>1. Тип конструкции</legend><div class="ct-g">' . $t . '</div></fieldset>'
-        . '<fieldset><legend>2. Размеры проёма, см</legend><div class="row2"><label class="fld"><span>Ширина</span><input name="w" type="number" inputmode="numeric" min="40" max="600" value="130"></label><label class="fld"><span>Высота</span><input name="h" type="number" inputmode="numeric" min="40" max="300" value="140"></label></div></fieldset>'
-        . '<fieldset><legend>3. Профиль</legend><div class="row2"><label class="fld"><span>Система</span><select name="profile">'
+        . '<fieldset><legend>2. Размеры проёма, см</legend><div class="row2"><label class="fld"><span>Ширина</span><input name="w" type="number" inputmode="numeric" enterkeyhint="done" min="40" max="600" value="130"></label><label class="fld"><span>Высота</span><input name="h" type="number" inputmode="numeric" enterkeyhint="done" min="40" max="300" value="140"></label></div></fieldset>'
+        . '<fieldset><legend>3. Профиль</legend><div class="row2 row2-s"><label class="fld"><span>Система</span><select name="profile">'
         . '<option value="smart-pro-60">Smart Pro 60 — ПВХ, 60 мм</option><option value="rehau-blitz">Rehau Blitz — ПВХ, 60 мм</option><option value="smart-termo-70">Smart Termo 70 — ПВХ, 70 мм</option><option value="rehau-geneo">Rehau Geneo — ПВХ, 86 мм</option><option value="alu-cold">Алюминий холодный</option><option value="alu-warm">Алюминий тёплый</option></select></label>'
         . '<label class="fld"><span>Стеклопакет</span><select name="glass"><option value="1">Однокамерный (2 стекла)</option><option value="1.12">Двухкамерный (3 стекла)</option><option value="1.2">Двухкамерный энергосберегающий</option></select></label></div></fieldset>'
         . '<fieldset><legend>4. Дополнительно</legend><div class="chk"><label><input type="checkbox" name="install" checked><span>Монтаж</span></label><label><input type="checkbox" name="sill"><span>Подоконник</span></label><label><input type="checkbox" name="slopes"><span>Откосы</span></label><label><input type="checkbox" name="net"><span>Москитная сетка</span></label></div></fieldset>'
