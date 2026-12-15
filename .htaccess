@@ -1,10 +1,32 @@
-# «Фабрика окон»: все адреса обрабатывает index.php
+# «Фабрика окон»: страницы сайта отдаёт index.php, админку — admin/index.php
 Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
 RewriteEngine On
-RewriteRule ^(src|data|tools)/ - [F,L]
+
+# служебные папки и файлы снаружи недоступны
+RewriteRule ^(src|data|tools|store(-[a-f0-9]+)?)(/|$) - [F,L]
 RewriteRule ^(config\.php|build\.php|README\.md)$ - [F,L]
+RewriteRule ^media/.*\.(php\d?|phtml|phar|pht)$ - [F,L,NC]
+
+# эти адреса всегда собирает index.php, даже если от прежней статической выкладки остались готовые файлы
+RewriteRule ^(robots\.txt|sitemap\.xml)$ index.php [L]
+RewriteRule (^|/)(index|404)\.html$ index.php [L]
+
+# админка
+RewriteRule ^admin/?$ admin/index.php [L]
+RewriteRule ^admin/ - [L]
+
+# всё, что не файл, — страницы сайта
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ index.php [L]
+</IfModule>
+
+# запасной вариант для сервера без mod_rewrite
+<IfModule !mod_rewrite.c>
+  FallbackResource /index.php
+</IfModule>
 
 <IfModule mod_expires.c>
   ExpiresActive On

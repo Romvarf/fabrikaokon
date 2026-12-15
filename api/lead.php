@@ -12,8 +12,11 @@ function out(array $a, int $code = 200): never { http_response_code($code); echo
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') out(['ok' => false, 'error' => 'Метод не поддерживается'], 405);
 
-$cfgFile = is_file(__DIR__ . '/config.php') ? __DIR__ . '/config.php' : dirname(__DIR__) . '/config.php';
-$cfg = require $cfgFile;
+// На хостинге с админкой рядом лежит src/store.php: настройки берутся с правками из админки, заявки пишутся в хранилище.
+// В статической сборке (php build.php) его нет: работаем по-старому, с config.php и папкой data рядом.
+$store = dirname(__DIR__) . '/src/store.php';
+if (is_file($store)) { require_once $store; $cfg = fo_config(); }
+else $cfg = require (is_file(__DIR__ . '/config.php') ? __DIR__ . '/config.php' : dirname(__DIR__) . '/config.php');
 
 // Антиспам: скрытое поле и слишком быстрая отправка
 if (!empty($_POST['website'])) out(['ok' => true, 'message' => 'Спасибо!']);
@@ -39,12 +42,18 @@ $phone = '+7' . substr($phone, 1);
 
 // Запись в CSV (защита от формул в таблицах)
 $safe = fn(string $v) => preg_match('/^[=+\-@\t]/', $v) ? "'" . $v : $v;
-$dir = is_dir(dirname(__DIR__) . '/data') ? dirname(__DIR__) . '/data' : __DIR__ . '/data';
-if (!is_dir($dir)) @mkdir($dir, 0775, true);
-if (!is_file($dir . '/.htaccess')) @file_put_contents($dir . '/.htaccess', "Require all denied\n");
-$fh = @fopen($dir . '/leads.csv', 'ab');
+$csv = function_exists('leads_file') ? leads_file() : null;
+if ($csv === null) {
+    $dir = __DIR__ . '/data';
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    if (!is_file($dir . '/.htaccess')) @file_put_contents($dir . '/.htaccess', "Require all denied\n");
+    $csv = $dir . '/leads.csv';
+}
+// время заявки по часам офиса, а не сервера
+$when = isset($cfg['utc_offset']) ? gmdate('Y-m-d H:i:s', time() + (int)$cfg['utc_offset'] * 3600) : date('Y-m-d H:i:s');
+$fh = @fopen($csv, 'ab');
 if ($fh) {
-    if (flock($fh, LOCK_EX)) { fputcsv($fh, [date('Y-m-d H:i:s'), $safe($name), $phone, $safe($note), $safe($page), $ip], ';'); flock($fh, LOCK_UN); }
+    if (flock($fh, LOCK_EX)) { fputcsv($fh, [$when, $safe($name), $phone, $safe($note), $safe($page), $ip], ';'); flock($fh, LOCK_UN); }
     fclose($fh);
 }
 $hits[] = time();

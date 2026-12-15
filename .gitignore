@@ -1,3 +1,6 @@
 dist/
 data/leads.csv
 data/*.log
+store/
+store-*/
+media/

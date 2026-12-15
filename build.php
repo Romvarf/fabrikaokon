@@ -6,6 +6,7 @@ declare(strict_types=1);
  *
  *   php build.php             — обычная сборка (ссылки от корня сайта), можно выкладывать на любой хостинг
  *   php build.php --preview   — предпросмотр: относительные ссылки, сайт листается из одного файла dist/index.html
+ *   php build.php --server    — пакет для хостинга с PHP: сайт с админкой (/admin/), страницы собираются на сервере
  *   php build.php --out=путь  — другая папка вместо dist/
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
@@ -31,6 +32,22 @@ function rcopy(string $from, string $to, array $skip = []): int {
         if (is_dir("$from/$f")) $n += rcopy("$from/$f", "$to/$f", $skip); else { copy("$from/$f", "$to/$f"); $n++; }
     }
     return $n;
+}
+
+if (in_array('--server', $argv, true)) {
+    // Пакет для хостинга с PHP: исходники сайта и админка без служебных файлов разработки.
+    // Готовых страниц в нём нет: сайт собирает их сам и хранит в кэше вместе с правками из админки (src/store.php).
+    rrmdir($out);
+    mkdir($out, 0775, true);
+    $n = 0;
+    foreach (['index.php', '.htaccess', 'config.php'] as $f) { copy(__DIR__ . '/' . $f, $out . '/' . $f); $n++; }
+    $n += rcopy(__DIR__ . '/src', $out . '/src');
+    $n += rcopy(__DIR__ . '/assets', $out . '/assets', ['preview.js']);
+    $n += rcopy(__DIR__ . '/admin', $out . '/admin');
+    @mkdir($out . '/data'); foreach (['semantics.json', '.htaccess'] as $f) copy(__DIR__ . '/data/' . $f, $out . '/data/' . $f);
+    @mkdir($out . '/api'); copy(__DIR__ . '/api/lead.php', $out . '/api/lead.php');
+    echo "Готово: пакет для хостинга с админкой, файлов " . ($n + 3) . ", страниц на сайте " . count(pages()) . " → $out\n";
+    exit;
 }
 
 rrmdir($out);
@@ -67,7 +84,7 @@ if ($preview) {
     file_put_contents($out . '/pages/map.json', json_encode($map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 // в предпросмотре не нужны большие версии фото и служебные файлы
-$skip = $preview ? ['OFL.txt'] : [];
+$skip = $preview ? ['OFL.txt', 'admin'] : ['admin'];      // админка есть только в пакете --server
 $assets = rcopy(__DIR__ . '/assets', $out . '/assets', $skip);
 if ($preview) { foreach (glob($out . '/assets/img/photo/*-1200.webp') as $f) { unlink($f); $assets--; } }
 else {
